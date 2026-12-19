@@ -1,0 +1,5 @@
+.cache/
+bin/
+*.zip
+__pycache__/
+/assets/words.qd
