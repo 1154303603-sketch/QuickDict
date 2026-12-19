@@ -19,15 +19,15 @@ namespace QuickDict {
     sealed partial class Settings : Window {
         readonly Preferences prefs;
         readonly Action resized;
-        readonly Action quit;
+        readonly Action deferLighting;
         readonly TextBlock feedback=UI.Text("",12,UI.Muted);
         readonly TextBlock voiceHint=UI.Text("",12,UI.Muted);
         StackPanel home, appearancePage, voicePage, startupPage, shortcutPage;
         bool dismissing;
 
-        public Settings(Preferences preferences, Action changeSize, Action quitAction,LookupShortcut shortcut=null) {
+        public Settings(Preferences preferences, Action changeSize, Action pauseSampling,LookupShortcut shortcut=null) {
             lookupShortcut=shortcut;
-            prefs=preferences; resized=changeSize; quit=quitAction;
+            prefs=preferences; resized=changeSize; deferLighting=pauseSampling;
             Title="QuickDict 设置"; Icon=UI.Logo;
             Width=488; Height=Math.Min(666,SystemParameters.WorkArea.Height);
             FontFamily=UI.Font; AllowsTransparency=true; Background=Brushes.Transparent;
@@ -49,14 +49,8 @@ namespace QuickDict {
             };
             shell.Children.Add(pageHost);
 
-            var foot=UI.Columns(-1,100);
-            foot.Margin=new Thickness(24,8,24,12);
-            UI.Add(foot,feedback);
-            var exit=UI.Columns(29,0);
-            UI.Add(exit,UI.Icon(UI.Power,17,UI.Muted));
-            UI.Add(exit,UI.Text("退出程序",14,UI.Muted),1);
-            UI.Add(foot,UI.Button(exit,quit,"退出 QuickDict"),1);
-            Grid.SetRow(foot,1); shell.Children.Add(foot);
+            feedback.Margin=new Thickness(28,0,28,12);
+            Grid.SetRow(feedback,1); shell.Children.Add(feedback);
 
             var card=new SettingsFrame {Margin=new Thickness(14),Padding=new Thickness(1),Child=shell};
             Content=card;
@@ -70,7 +64,7 @@ namespace QuickDict {
                 if(e.Key!=Key.Escape) return;
                 if(scroll.Content==home) Dismiss();
                 else if(scroll.Content==shortcutPage) ShowStartup();
-                else if(scroll.Content==aiTranslationPage) ShowAiFeatures();
+                else if(scroll.Content==aiTranslationPage || scroll.Content==aiModelPage) ShowAiFeatures();
                 else ShowHome();
             };
             Deactivated+=delegate {EndRecording();};
@@ -83,7 +77,7 @@ namespace QuickDict {
             var header=HomeHeader();
             header.Margin=new Thickness(0,0,0,12);
             page.Children.Add(header);
-            page.Children.Add(CategoryRow(UI.Appearance,"外观","主题、悬浮按钮与查词窗口长度",ShowAppearance));
+            page.Children.Add(CategoryRow(UI.Appearance,"外观","主题、悬浮按钮、查词窗口长度与缩放",ShowAppearance));
             page.Children.Add(CategoryRow(UI.Search,"查词","拼写纠错、词形还原与划词翻译",ShowLookup));
             page.Children.Add(CategoryRow(UI.Sound,"朗读","离线语音与在线朗读",ShowVoice));
             page.Children.Add(CategoryRow(UI.Tune,"通用","开机启动、窗口置顶与快捷键",ShowStartup));
@@ -96,6 +90,12 @@ namespace QuickDict {
         void ShowAppearance() {
             if(appearancePage==null) appearancePage=BuildAppearance();
             SwitchPage(appearancePage);
+        }
+        public void OrbChanged() {
+            bool visible=scroll.Content==appearancePage;
+            appearancePage=null;
+            if(visible) ShowAppearance();
+            else if(scroll.Content==shortcutPage) {EndRecording();ShowShortcuts();}
         }
         void ShowLookup() {
             var page=new StackPanel {Margin=new Thickness(24,16,24,6)};
@@ -229,8 +229,13 @@ namespace QuickDict {
             page.Children.Add(Label("悬浮按钮"));
             page.Children.Add(OrbCard(Save));
             page.Children.Add(Label("查词窗口"));
-            page.Children.Add(SizeCard("长度",Preferences.MinWidth,Preferences.MaxWidth,10,
-                ()=>prefs.LookupWidth,value=>prefs.LookupWidth=value));
+            var lookup=new StackPanel();
+            lookup.Children.Add(RangeRow("长度",Preferences.MinWidth,Preferences.MaxWidth,10,
+                ()=>prefs.LookupWidth,n=>{prefs.LookupWidth=n;resized();},n=>n+" px"));
+            lookup.Children.Add(Divider());
+            lookup.Children.Add(RangeRow("缩放",Preferences.MinZoom,Preferences.MaxZoom,5,
+                ()=>prefs.LookupZoom,n=>{prefs.LookupZoom=n;resized();},n=>n+"%"));
+            page.Children.Add(Card(lookup));
             return page;
         }
         Border OrbCard(Action save) {
@@ -365,9 +370,6 @@ namespace QuickDict {
                 UI.Add(grid,button,j);
             }
             var box=UI.Box(UI.Base,13,grid);box.Padding=new Thickness(3);return box;
-        }
-        Border SizeCard(string label,int min,int max,int step,Func<int> get,Action<int> set) {
-            return Card(RangeRow(label,min,max,step,get,n=>{set(n);resized();},n=>n+" px"));
         }
         Grid RangeRow(string label,int min,int max,int step,Func<int> get,Action<int> set,Func<int,string> format) {
             var line=UI.Columns(76,-1,64);

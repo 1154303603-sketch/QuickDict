@@ -172,7 +172,24 @@ namespace QuickDict {
             ((Button)home.Children[5]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Render((Border)Content,Width,Height,"ai-features-"+suffix);
             Tests.Check(scroll.Content==aiFeaturesPage,"AI category");
-            OpenAi(delegate{});Tests.Pump(350);
+            var topCard=(Border)aiFeaturesPage.Children[1];
+            var modelCard=Tests.FindButton(aiFeaturesPage,"AI 设置");
+            var translateCard=Tests.FindButton(aiFeaturesPage,"AI 翻译");
+            var group=(StackPanel)topCard.Child;
+            Tests.Check(group.Children.Count==3 && ((Border)group.Children[1]).Height==1 &&
+                Tests.FindButton(group.Children[0],"使用 AI 功能")!=null && group.Children[2]==modelCard &&
+                translateCard.TranslatePoint(new Point(),topCard).Y>=topCard.ActualHeight+9,
+                "one AI card with a divider and separate translation card");
+            ShowAiFeatures(delegate{});Tests.Pump(350);
+            var useAi=Tests.FindButton(aiFeaturesPage,"使用 AI 功能");
+            Tests.Check(!prefs.UseAi && !prefs.AiTranslation,"both switches off by default");
+            useAi.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.Check(prefs.UseAi && !prefs.AiEnabled,"master alone cannot send translations");
+            Tests.FindButton(aiFeaturesPage,"AI 设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Render((Border)Content,Width,Height,"ai-model-"+suffix);
+            Tests.Check(scroll.Content==aiModelPage && scroll.ScrollableHeight==0,"AI model settings page");
+            ShowAiFeatures(delegate{});Tests.Pump(350);
+            Tests.FindButton(aiFeaturesPage,"AI 翻译").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Render((Border)Content,Width,Height,"ai-disabled-"+suffix);
             var aiDetails=(Border)aiTranslationPage.Children[2];
             var aiToggle=(Button)((Grid)((Border)aiTranslationPage.Children[1]).Child).Children[1];
@@ -180,7 +197,9 @@ namespace QuickDict {
             aiToggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(270);
             Tests.Render((Border)Content,Width,Height,"save-"+suffix);
             var aiPage=(StackPanel)aiDetails.Child;
-            Tests.Check(prefs.AiEnabled && aiDetails.Visibility==Visibility.Visible && aiDetails.ActualHeight>300,"AI options revealed");
+            var prompt=(TextBox)((Border)aiPage.Children[2]).Child;
+            Tests.Check(prefs.AiEnabled && aiDetails.Visibility==Visibility.Visible && prompt.ActualHeight>0 &&
+                prompt.Text==prefs.Ai.Prompt && aiDetails.ActualHeight>=aiPage.DesiredSize.Height-1,"AI prompt fully revealed");
             Tests.Check(scroll.ScrollableHeight==0 && scroll.ScrollableWidth==0,"AI settings fit");
             var footer=(Grid)aiPage.Children[aiPage.Children.Count-1];
             HoverPreview((Button)footer.Children[1],"save-hover-"+suffix,true);

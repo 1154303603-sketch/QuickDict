@@ -68,11 +68,19 @@ namespace QuickDict {
         static byte[] Entropy(int i,Uri uri) {
             return Encoding.UTF8.GetBytes("QuickDict/"+i+"/"+uri.AbsoluteUri);
         }
-        public string Save(int i,string url,string model,string key,string prompt,bool forget) {
+        public string SavePrompt(string prompt) {
+            string value=string.IsNullOrWhiteSpace(prompt)?DefaultPrompt:prompt.Trim();
+            try {
+                using(var k=Registry.CurrentUser.CreateSubKey(@"Software\QuickDict\Translation"))
+                    k.SetValue("Prompt",value);
+                Prompt=value;
+                return null;
+            } catch(Exception) {return "保存失败，请检查系统账户权限";}
+        }
+        public string SaveModel(int i,string url,string model,string key,bool forget) {
             Uri uri=Endpoint(i==Custom?url:Presets[i]);
             if(uri==null) return "请填写 HTTPS 地址或本机服务地址";
             if(model.Trim().Length==0) return "请填写模型名称";
-            if(string.IsNullOrWhiteSpace(prompt)) prompt=DefaultPrompt;
             try {
                 // Never carry an existing credential over to a different destination.
                 byte[] secret=!forget && uri==Endpoint(Address(i))?keys[i]:null;
@@ -83,11 +91,10 @@ namespace QuickDict {
                     if(secret==null) k.DeleteValue("Key"+i,false);
                     else k.SetValue("Key"+i,secret,RegistryValueKind.Binary);
                     k.SetValue("Model"+i,model.Trim());
-                    k.SetValue("Prompt",prompt.Trim());
                     k.SetValue("Provider",i);
                 }
                 if(i==Custom) CustomUrl=uri.AbsoluteUri;
-                Index=i;Models[i]=model.Trim();Prompt=prompt.Trim();keys[i]=secret;
+                Index=i;Models[i]=model.Trim();keys[i]=secret;
                 return null;
             } catch(Exception) {return "保存失败，请检查系统账户权限";}
         }
@@ -281,7 +288,7 @@ namespace QuickDict {
             if(!prefs.AiEnabled || !live || aiJob!=null || text!=input.Text.Trim() || text!=armedText || !expanded) return;
             if(!prefs.Ai.Ready) {
                 if(offlineText==null) armedText=null;
-                Status("请单击托盘图标，配置 AI 翻译");return;
+                Status("请在「AI 功能 → AI 设置」中配置模型");return;
             }
             int id=++generation;
             bool chinese=Sentence.Language(text)=="en_zh";

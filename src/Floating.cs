@@ -28,13 +28,13 @@ namespace QuickDict {
             return new Point(pointer.X>area.Left+area.Width/2 ? area.Right-x : area.Left+x,
                 Clamp(pointer.Y,area.Top+y,area.Bottom-y));
         }
-        public static Placement For(Rect area,Point center,int width=Preferences.DefaultWidth) {
+        public static Placement For(Rect area,Point center,int width=Preferences.DefaultWidth,double verticalPad=Pad) {
             var p=new Placement();
             p.Width=Math.Min(width,area.Width-2*Pad);
             p.OpensLeft=center.X>area.Left+area.Width/2;
             double start=p.OpensLeft ? center.X+Bar/2-p.Width : center.X-Bar/2;
             p.Left=Clamp(start,area.Left+Pad,area.Right-Pad-p.Width);
-            p.Top=Clamp(center.Y-Bar/2,area.Top+Pad,area.Bottom-Pad-Bar);
+            p.Top=Clamp(center.Y-Bar/2,area.Top+verticalPad,area.Bottom-verticalPad-Bar);
             double above=p.Top-area.Top-Pad-Gap,below=area.Bottom-p.Top-Bar-Pad-Gap;
             p.Up=below<List && above>below;
             p.Room=Math.Max(1,Math.Min(List,p.Up?above:below));
@@ -89,7 +89,8 @@ namespace QuickDict {
         // same frame can briefly show the old bitmap at the new origin.
         double orbX;
         const double barY=Pad+Placement.List+Placement.Gap,orbY=barY+Bar/2;
-        double scale=1,BarX,restLight;
+        double scale=1,BarX,restLight,zoom=1;
+        double OrbDiameter {get{return prefs.Size/zoom;}}
         bool dragging,expanded,moving,ignore,closed;
         static readonly DependencyProperty ProgressProperty=DependencyProperty.Register(
             "Progress",typeof(double),typeof(Floating),new PropertyMetadata(0.0,
@@ -207,23 +208,37 @@ namespace QuickDict {
             center=Placement.Dock(area,center,prefs.Size);
             // Keep the layered HWND still across both transitions. Pixels
             // outside the painted surfaces stay transparent to pointer input.
-            SetStage(Placement.For(area,center,prefs.LookupWidth));
+            SetStage(OrbPlacement(area));
+        }
+        // Layout is in zoomed content coordinates. Docking and desktop sampling
+        // stay in screen DIPs so the resting orb never scales with the editor.
+        Rect ContentArea(Rect area) {
+            double z=prefs.Zoom;
+            return new Rect(area.X/z,area.Y/z,area.Width/z,area.Height/z);
+        }
+        Placement OrbPlacement(Rect area) {
+            double z=prefs.Zoom;
+            double pad=Math.Min(Pad,(Bar/2+Pad)/z-Bar/2);
+            return Placement.For(ContentArea(area),new Point(center.X/z,center.Y/z),prefs.LookupWidth,pad);
         }
         void SetStage(Placement placement) {
             orbX=prefs.LookupWidth;
-            Width=orbX*2;
-            Left=center.X-orbX;Top=center.Y-orbY;
+            zoom=prefs.Zoom;
+            stage.LayoutTransform=zoom==1?Transform.Identity:new ScaleTransform(zoom,zoom);
+            stage.Width=orbX*2;stage.Height=orbY*2;
+            Width=stage.Width*zoom;Height=stage.Height*zoom;
+            Left=center.X-orbX*zoom;Top=center.Y-orbY*zoom;
             SetExpansion(placement);
-            capsule.Width=Width;
-            capsule.Height=Math.Max(Bar,prefs.Size)+2*Pad;
+            capsule.Width=stage.Width;
+            capsule.Height=Math.Max(Bar,OrbDiameter)+2*Pad;
             Canvas.SetLeft(capsule,0);Canvas.SetTop(capsule,orbY-capsule.Height/2);
-            orb.Width=orb.Height=prefs.Size;
-            Canvas.SetLeft(orb,orbX-prefs.Size/2.0); Canvas.SetTop(orb,orbY-prefs.Size/2.0);
+            orb.Width=orb.Height=OrbDiameter;
+            Canvas.SetLeft(orb,orbX-OrbDiameter/2); Canvas.SetTop(orb,orbY-OrbDiameter/2);
             DrawFrame(0);
         }
         void SetExpansion(Placement placement) {
             layout=placement;
-            BarX=orbX+layout.Left-center.X;
+            BarX=orbX+layout.Left-center.X/zoom;
         }
         public void ApplyPreferences() {
             SyncOrb();
@@ -233,12 +248,12 @@ namespace QuickDict {
             if(!prefs.SelectionLookup) DiscardOrbRead();
             if(Topmost!=prefs.AlwaysOnTop) UpdatePin();
             if(fixedBar!=null && fixedBar.Topmost!=prefs.AlwaysOnTop) fixedBar.UpdatePin();
-            if(orb.Width==prefs.Size && orbX==prefs.LookupWidth) return;
+            if(orb.Width==OrbDiameter && orbX==prefs.LookupWidth && zoom==prefs.Zoom) return;
             if(expanded || moving) {reposition=true;return;}
-            bool zoom=orb.Width!=prefs.Size;
-            double old=orb.ActualWidth;
+            bool resizeOrb=orb.Width!=OrbDiameter;
+            double old=orb.ActualWidth*zoom;
             PlaceOrb();
-            if(!zoom || old<=0) return;
+            if(!resizeOrb || old<=0) return;
             UI.Animate(sizeZoom,ScaleTransform.ScaleXProperty,old/prefs.Size,1);
             UI.Animate(sizeZoom,ScaleTransform.ScaleYProperty,old/prefs.Size,1);
         }
@@ -273,8 +288,7 @@ namespace QuickDict {
             Point pointer=CursorPosition(e);
             Vector delta=pointer-press;
             if (!dragging && delta.Length<5) return;
-            if(!dragging) {DiscardOrbRead();FollowMotion();}
-            dragging=true;
+            if(!dragging) {dragging=true;DiscardOrbRead();FollowMotion();}
             double dy=origin.Y+delta.Y-center.Y;
             TiltTo(28*Math.Tanh(dy/6)+16*Math.Sin((pointer.Y-origin.Y)/75));
             MoveOrb(Placement.Free(Area(pointer),origin+delta,prefs.Size));
@@ -306,7 +320,7 @@ namespace QuickDict {
         }
         void CheckPin() {
             if(!IsVisible || !Topmost || closed || moving || pointerDown || docking) return;
-            var probe=PointToScreen(expanded?new Point(BarX+layout.Width/2,orbY):new Point(orbX,orbY));
+            var probe=stage.PointToScreen(expanded?new Point(BarX+layout.Width/2,orbY):new Point(orbX,orbY));
             var above=WindowFromPoint(new System.Drawing.Point((int)probe.X,(int)probe.Y));
             if(above==handle || (fixedBar!=null && above==fixedBar.handle) ||
                (orbWindow!=null && above==orbWindow.handle)) above=IntPtr.Zero;
@@ -321,8 +335,8 @@ namespace QuickDict {
             // or activation. WPF synchronizes Left and Top through WM_MOVE.
             const uint moveOnly=0x01|0x04|0x10|0x200;
             if(handle==IntPtr.Zero || !SetWindowPos(handle,IntPtr.Zero,
-                (int)Math.Round((center.X-orbX)*scale),(int)Math.Round((center.Y-orbY)*scale),0,0,moveOnly)) {
-                Left=center.X-orbX;Top=center.Y-orbY;
+                (int)Math.Round((center.X-orbX*zoom)*scale),(int)Math.Round((center.Y-orbY*zoom)*scale),0,0,moveOnly)) {
+                Left=center.X-orbX*zoom;Top=center.Y-orbY*zoom;
             }
             capsule.LightX=GlintPosition();
             capsule.InvalidateVisual();
@@ -382,7 +396,7 @@ namespace QuickDict {
             if(center!=target) MoveOrb(target);
             // The last spring frame already positioned the window. Only the
             // next expansion needs new layout information.
-            SetExpansion(Placement.For(Area(target),target,prefs.LookupWidth));
+            SetExpansion(OrbPlacement(Area(target)));
             settled();
         }
         static DoubleAnimationUsingKeyFrames DockMotion(double distance) {
@@ -451,7 +465,7 @@ namespace QuickDict {
             results.Width=layout.Width;results.MaxHeight=layout.Room;
             Canvas.SetLeft(results,BarX);
             Canvas.SetTop(results,layout.Up?double.NaN:barY+Bar+Placement.Gap);
-            Canvas.SetBottom(results,layout.Up?Height-barY+Placement.Gap:double.NaN);
+            Canvas.SetBottom(results,layout.Up?stage.Height-barY+Placement.Gap:double.NaN);
         }
         static double Ramp(double t,double start,double end) {
             double x=Placement.Clamp((t-start)/(end-start),0,1);
@@ -463,7 +477,7 @@ namespace QuickDict {
             return (center.X<area.Left+area.Width/2?.28:.58)+.12*tilt;
         }
         void DrawFrame(double progress) {
-            double size=prefs.Size;
+            double size=OrbDiameter;
             double t=Placement.Clamp(progress,0,1);
             double stretch=Math.Sin(Math.PI*t);
             // Only the moving end goes past the final width. Keep the
@@ -474,7 +488,7 @@ namespace QuickDict {
             double left=(orbX-size/2)*(1-t)+BarX*t-(layout.OpensLeft?extra:0);
             double panel=SheetProgress*t;
             double growth=panel*(layout.Room+Placement.Gap);
-            double baseHeight=Math.Max(Bar,prefs.Size)+2*Pad;
+            double baseHeight=Math.Max(Bar,OrbDiameter)+2*Pad;
             capsule.Height=baseHeight+growth;
             Canvas.SetTop(capsule,orbY-baseHeight/2-(layout.Up?growth:0));
             capsule.CornerRadius=new CornerRadius(Bar/2-6*panel+(1-t)*15);
@@ -532,7 +546,7 @@ namespace QuickDict {
                 if (!expanded) {
                     ignore=true;input.Clear();ignore=false;
                     controls.Visibility=Visibility.Collapsed;
-                    if (orb.Width!=prefs.Size || reposition) {reposition=false; PlaceOrb();}
+                    if (orb.Width!=OrbDiameter || reposition) {reposition=false; PlaceOrb();}
                 }
                 orb.IsHitTestVisible=!expanded;
                 if(!expanded && summonPending) {
@@ -548,8 +562,8 @@ namespace QuickDict {
         Floating fixedBar,orbWindow;
         void OpenFixed(Rect area,bool show) {
             if(!expanded) {
-                var p=Placement.Fixed(area,prefs.LookupX,prefs.LookupY,prefs.LookupWidth);
-                center=new Point(p.Left+p.Width/2,p.Top+Bar/2);
+                var p=Placement.Fixed(ContentArea(area),prefs.LookupX,prefs.LookupY,prefs.LookupWidth);
+                center=new Point((p.Left+p.Width/2)*prefs.Zoom,(p.Top+Bar/2)*prefs.Zoom);
                 SetStage(p);
                 OpenBar();
             }
@@ -598,7 +612,6 @@ namespace QuickDict {
             UpdateOrbActivation();
             DiscardOrbRead();
             StopLighting();
-            if(!sampling) rimMap=null;
             TiltTo(0);
             if (controls==null) Build();
             ArrangeBar();
@@ -649,18 +662,10 @@ namespace QuickDict {
             int now=Environment.TickCount;
             if(firstSearch!=null && firstWasEnter==enter &&
                 unchecked((uint)(now-searchTime))<=prefs.DoublePressMs) {
-                // The first tap may already have replaced a Chinese clue with
-                // its English dictionary result. Translate the original input.
-                string original=firstSearch;
                 firstSearch=null;
                 // The first press may already have opened a local translation.
                 // Consume the second press without queuing AI or starting over.
                 if(live) return;
-                if(input.Text!=original) {
-                    ignore=true;
-                    try {input.Text=original;input.CaretIndex=original.Length;}
-                    finally {ignore=false;}
-                }
                 ForceTranslation();
                 return;
             }
@@ -709,7 +714,7 @@ namespace QuickDict {
                     else HideList();
                     return;
                 }
-                if (exact) {Detail(list[0]);return;}
+                if (exact) {Detail(list[0],false);return;}
                 choices=list;
                 ShowList(Candidates(list));
                 if(pendingTabs>0) Complete(pendingTabs);
@@ -779,11 +784,16 @@ namespace QuickDict {
             block.Children.Add(desc);
             return block;
         }
-        void Detail(Entry entry) {
+        void Detail(Entry entry,bool acceptWord=true) {
             if(live) return;
             ResetAi();
             ++generation; selection=-1;buttons.Clear();choices.Clear();
-            ignore=true; input.Text=entry.Word;ignore=false;
+            // An automatic reverse lookup is only a preview, not a correction.
+            if(acceptWord) {
+                firstSearch=null;
+                ignore=true;
+                try {input.Text=entry.Word;} finally {ignore=false;}
+            }
             input.Focus();input.SelectAll();
             ShowList(Definition(entry));
         }

@@ -23,10 +23,7 @@ namespace QuickDict {
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         }
         bool HasAction(DependencyObject element,string label) {
-            if(element is Button && System.Windows.Automation.AutomationProperties.GetName(element)==label) return true;
-            foreach(var child in LogicalTreeHelper.GetChildren(element))
-                if(child is DependencyObject && HasAction((DependencyObject)child,label)) return true;
-            return false;
+            return Tests.FindButton(element,label)!=null;
         }
         public void CheckTranslation() {
             foreach(var phrase in new[]{"true","apple","take care of","look forward to","good morning",
@@ -45,7 +42,8 @@ namespace QuickDict {
             Tests.Check(choices.Count>0 && choices[0].Word=="true","word predictions");
             TestKey(Key.Enter);
             Tests.Pump(300);
-            Tests.Check(translator==null && input.Text=="TRU","word Enter preserves exact abbreviation");
+            Tests.Check(translator==null && input.Text=="tru" && HasAction((UIElement)listScroll.Content,"复制单词"),
+                "word Enter preserves input while showing the exact abbreviation");
             input.Text="take care of";TestKey(Key.Enter);Tests.Pump(240);
             Tests.Check(translator==null && !live,"phrase Enter stays local dictionary");
             input.Text="ice cream";Click(search);Tests.Pump(220);
@@ -91,8 +89,11 @@ namespace QuickDict {
             TestKey(Key.Enter);WaitForText("apple");
             Tests.Check(live && !showingAi && input.Text=="apple","longer interval allows same presses");
             Click(returnButton);Tests.Pump(300);
-            input.Text="苹果";TestKey(Key.Enter);Tests.Pump(280);
-            Tests.Check(input.Text!="苹果" && !live,"single Enter reverse lookup");
+            input.Text="苹果";TestKey(Key.Enter);
+            var lookupTime=Stopwatch.StartNew();
+            while(!HasAction((UIElement)listScroll.Content,"朗读 apple") && lookupTime.ElapsedMilliseconds<900)
+                Tests.Pump(15);
+            Tests.Check(input.Text=="苹果" && !live && HasAction((UIElement)listScroll.Content,"朗读 apple"),"single Enter reverse lookup");
             TestKey(Key.Enter);WaitForText("苹果");
             Tests.Check(live && input.Text=="苹果","double Enter restores source");
             Click(returnButton);Tests.Pump(300);
@@ -101,6 +102,19 @@ namespace QuickDict {
             input.Text="apple";Click(search);TestKey(Key.Enter);Tests.Pump(240);
             Tests.Check(!live,"tap and key do not combine");
             prefs.DoublePressMs=400;
+            input.Text="本地磁盘";TestKey(Key.Enter);Tests.Pump(680);
+            Tests.Check(!live && input.Text=="本地磁盘" && listTarget>0,"delayed double Enter keeps Chinese clue");
+            TestKey(Key.Enter);Tests.Pump(100);TestKey(Key.Enter);WaitForText("本地磁盘");
+            Tests.Check(live && input.Text=="本地磁盘" && offlineText=="本地磁盘","force translation after lookup");
+            Click(returnButton);Tests.Pump(300);
+            input.Text="苹果";TestKey(Key.Enter);Tests.Pump(480);SubmitEnter(ModifierKeys.Control);
+            Tests.Check(live && input.Text=="苹果","Ctrl Enter after lookup uses Chinese clue");
+            Click(returnButton);Tests.Pump(300);
+            input.Text="苹果";lookupTime.Restart();
+            while(buttons.Count==0 && lookupTime.ElapsedMilliseconds<1600) Tests.Pump(20);
+            Tests.Check(buttons.Count>0,"reverse lookup candidates ready");
+            Click(buttons[0]);
+            Tests.Check(input.Text=="apple","explicit click accepts English word");
             input.Text="ice cream";TestKey(Key.Enter);TestKey(Key.Enter);WaitForText("ice cream");
             Tests.Check(live && !showingAi && !queuedAi,"rapid Enter overrides dictionary");
             Click(returnButton);Tests.Pump(300);
@@ -109,7 +123,7 @@ namespace QuickDict {
             WaitForText(input.Text);
             Click(returnButton);Tests.Pump(300);
             input.Text="苹果";Tests.Pump(450);Click(search);Tests.Pump(160);
-            Tests.Check(!live && input.Text!="苹果","single tap reverse lookup");
+            Tests.Check(!live && input.Text=="苹果","single tap reverse lookup");
             Click(search);WaitForText("苹果");
             Tests.Check(live && !showingAi && input.Text=="苹果","double tap restores original clue");
             Click(returnButton);Tests.Pump(300);

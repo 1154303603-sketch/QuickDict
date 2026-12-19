@@ -13,6 +13,9 @@ namespace QuickDict {
         public const int DefaultSize=44;
         public const int MinWidth=380,DefaultWidth=440,MaxWidth=720;
         public int LookupWidth=DefaultWidth;
+        public const int MinZoom=80,MaxZoom=150;
+        public int LookupZoom=100;
+        public double Zoom {get{return LookupZoom/100.0;}}
         public bool AlwaysOnTop=true;
         public bool Spelling=true,SelectionLookup=true;
         public const int MinDoubleMs=200,MaxDoubleMs=1000;
@@ -21,7 +24,8 @@ namespace QuickDict {
         public int Theme, Size=DefaultSize;
         public bool Online, Startup;
         public int Shortcut=LookupShortcut.Initial;
-        public bool ShowOrb=true, FixedLookup, AiEnabled;
+        public bool ShowOrb=true, FixedLookup, UseAi, AiTranslation;
+        public bool AiEnabled {get{return UseAi && AiTranslation;}}
         public bool UseFixedLookup {get{return !ShowOrb || FixedLookup;}}
         public const int CenterX=500, UpperY=220;
         public int LookupX=CenterX,LookupY=UpperY;
@@ -34,6 +38,7 @@ namespace QuickDict {
                 Theme=Clamp(Read(k,"Theme",0),0,2);
                 Size=Clamp(Read(k,"Size",DefaultSize),40,80);
                 LookupWidth=Clamp(Read(k,"LookupWidth",DefaultWidth),MinWidth,MaxWidth);
+                LookupZoom=Clamp(Read(k,"LookupZoom",100),MinZoom,MaxZoom);
                 AlwaysOnTop=Read(k,"AlwaysOnTop",1)!=0;
                 Spelling=Read(k,"Spelling",1)!=0;
                 SelectionLookup=Read(k,"SelectionLookup",1)!=0;
@@ -45,7 +50,9 @@ namespace QuickDict {
                 if(LookupShortcut.Valid(combo)) Shortcut=combo|LookupShortcut.Enabled;
                 ShowOrb=Read(k,"ShowOrb",1)!=0;
                 FixedLookup=Read(k,"FixedLookup",0)!=0;
-                AiEnabled=Read(k,"AiEnabled",0)!=0;
+                int legacyAi=Read(k,"AiEnabled",0);
+                UseAi=Read(k,"UseAi",legacyAi)!=0;
+                AiTranslation=Read(k,"AiTranslation",legacyAi)!=0;
                 LookupX=Clamp(Read(k,"LookupX",CenterX),0,1000);
                 LookupY=Clamp(Read(k,"LookupY",UpperY),0,1000);
                 Ai.Load(k);
@@ -83,6 +90,7 @@ namespace QuickDict {
                     k.SetValue("LayoutVersion",1);
                     k.SetValue("Size",Size); k.SetValue("Theme",Theme);
                     k.SetValue("LookupWidth",LookupWidth);
+                    k.SetValue("LookupZoom",LookupZoom);
                     k.SetValue("AlwaysOnTop",AlwaysOnTop?1:0);
                     k.SetValue("Spelling",Spelling?1:0);
                     k.SetValue("SelectionLookup",SelectionLookup?1:0);
@@ -90,6 +98,8 @@ namespace QuickDict {
                     k.SetValue("DoublePressMs",DoublePressMs);
                     k.SetValue("Online",Online?1:0);
                     k.SetValue("ShowOrb",ShowOrb?1:0);
+                    k.SetValue("UseAi",UseAi?1:0);
+                    k.SetValue("AiTranslation",AiTranslation?1:0);
                     k.SetValue("AiEnabled",AiEnabled?1:0);
                     k.SetValue("FixedLookup",FixedLookup?1:0);
                     k.SetValue("LookupX",LookupX);k.SetValue("LookupY",LookupY);
@@ -118,6 +128,7 @@ namespace QuickDict {
         Settings settings;
         LookupShortcut shortcut;
         Forms.NotifyIcon tray;
+        bool menuOpen;
         protected override void OnStartup(StartupEventArgs e) {
             base.OnStartup(e);
             bool existing=prefs.Load();
@@ -129,17 +140,37 @@ namespace QuickDict {
                 floating.SummonShortcut();
             });
             tray = new Forms.NotifyIcon {Icon=System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath),
-                Text="QuickDict · 单击打开设置",Visible=true};
+                Text="QuickDict · 单击打开菜单",Visible=true};
             tray.MouseClick += delegate(object sender,Forms.MouseEventArgs args) {
-                if (args.Button==Forms.MouseButtons.Left) Dispatcher.BeginInvoke(new Action(OpenSettings));
+                if (args.Button==Forms.MouseButtons.Left || args.Button==Forms.MouseButtons.Right) {
+                    var point=Forms.Cursor.Position;
+                    Dispatcher.BeginInvoke(new Action(()=>OpenMenu(point)));
+                }
             };
             SystemEvents.UserPreferenceChanged += SystemChanged;
             SystemEvents.DisplaySettingsChanged += DisplayChanged;
             if (!existing) {prefs.SetStartup(true); prefs.Save();}
         }
+        void OpenMenu(System.Drawing.Point point) {
+            if(menuOpen) return;
+            floating.DeferLighting();
+            menuOpen=true;
+            try {
+                using(var menu=TrayMenu.Create(prefs.ShowOrb,ToggleOrb,OpenSettings,()=>Shutdown()))
+                    TrayMenu.Open(menu,point);
+            } finally {menuOpen=false;}
+        }
+        void ToggleOrb() {
+            prefs.ShowOrb=!prefs.ShowOrb;
+            floating.ApplyPreferences();
+            if(settings!=null) settings.OrbChanged();
+            if(!prefs.Save()) tray.ShowBalloonTip(2500,"QuickDict","无法保存悬浮窗设置",Forms.ToolTipIcon.Warning);
+            else if(!prefs.ShowOrb && !shortcut.Active)
+                tray.ShowBalloonTip(2500,"QuickDict","快捷键被占用，可在托盘菜单重新显示悬浮窗或修改快捷键。",Forms.ToolTipIcon.Warning);
+        }
         void OpenSettings() {
             if (settings==null) {
-                settings=new Settings(prefs,floating.ApplyPreferences,delegate {Shutdown();},shortcut);
+                settings=new Settings(prefs,floating.ApplyPreferences,floating.DeferLighting,shortcut);
                 settings.Closed += delegate {settings=null;};
                 settings.Show();
             }

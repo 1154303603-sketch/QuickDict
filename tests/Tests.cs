@@ -200,7 +200,7 @@ namespace QuickDict {
                 Tests.Check(down>35 && down<230,"darkening through grey");
                 Tests.Pump(210);
                 Console.WriteLine("Ink during lightening: "+mid+", darkening: "+down);
-                Tests.Check(capsule.Symbol.Color.R<25,"dark symbol on white");
+                Tests.Check(capsule.Symbol.Color.R>=35 && capsule.Symbol.Color.R<55,"graphite symbol on white");
                 ApplyLighting(new Ambient {Level=119,Split=true,Contrast=200});
                 Tests.Check(whiteInk==false && mixed,"stay dark on seam");
                 ApplyLighting(new Ambient {Level=250});Tests.Pump(230);
@@ -399,6 +399,16 @@ class Tests {
         Console.WriteLine((online?"Edge":"Windows")+" "+phrase+" reused "+first.Result.Length+" bytes, no playback");
     }
     public static void Check(bool ok,string message) {if(!ok) throw new Exception(message);}
+    public static Button FindButton(DependencyObject element,string name) {
+        if(element==null) return null;
+        if(element is Button && System.Windows.Automation.AutomationProperties.GetName(element)==name)
+            return (Button)element;
+        foreach(var child in LogicalTreeHelper.GetChildren(element)) {
+            var found=FindButton(child as DependencyObject,name);
+            if(found!=null) return found;
+        }
+        return null;
+    }
     public static void Pump(int ms=260) {
         var frame=new DispatcherFrame();
         var timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(ms)};
@@ -418,6 +428,11 @@ class Tests {
     static int Main(string[] args) {
         try {
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            if(args.Length>0 && args[0]=="updates") {
+                UI.Theme(1);
+                new Floating(new Preferences()).CheckUpdates();
+                return 0;
+            }
             if(args.Length>0 && args[0]=="english") {
                 UI.Theme(1);
                 new Floating(new Preferences()).CheckEnglish();

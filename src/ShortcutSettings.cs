@@ -138,7 +138,7 @@ namespace QuickDict {
             Canvas.SetTop(guideY,area.Height/2);guideY.Width=area.Width;
             guideX.Opacity=prefs.LookupX==500?.83:.22;
             guideY.Opacity=prefs.LookupY==500?.83:.22;
-            locationBar.Width=Math.Min(area.Width,Math.Max(38,area.Width*prefs.LookupWidth/Math.Max(1,SystemParameters.WorkArea.Width)));
+            locationBar.Width=Math.Min(area.Width,Math.Max(38,area.Width*prefs.LookupWidth*prefs.Zoom/Math.Max(1,SystemParameters.WorkArea.Width)));
             Canvas.SetLeft(locationBar,Placement.Clamp(area.Width*prefs.LookupX/1000.0-locationBar.Width/2,0,area.Width-locationBar.Width));
             Canvas.SetTop(locationBar,Placement.Clamp(area.Height*prefs.LookupY/1000.0-9,0,area.Height-18));
         }

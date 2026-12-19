@@ -18,6 +18,7 @@ namespace QuickDict {
         public readonly int Radius;
         readonly int size,side;
         readonly byte[] source,output;
+        readonly byte[] incoming;
         readonly Ray[] rays;
         RimFrame previous;
         struct Ray {
@@ -32,6 +33,7 @@ namespace QuickDict {
             Radius=(int)Math.Round(size*.36);
             side=2*Radius+1;
             source=new byte[side*side*4];
+            incoming=new byte[source.Length];
             output=new byte[size*size*4];
             var map=new System.Collections.Generic.List<Ray>();
             double radius=size*.5;
@@ -65,14 +67,18 @@ namespace QuickDict {
             int bottom=source[p]*(256-x)+source[p+4]*x;
             return (top*(256-y)+bottom*y+32768)>>16;
         }
-        public RimFrame Project(Bitmap patch) {
-            var data=patch.LockBits(new Rectangle(0,0,side,side),ImageLockMode.ReadOnly,
+        public RimFrame Project(Bitmap patch,int inset=0) {
+            var data=patch.LockBits(new Rectangle(inset,inset,side,side),ImageLockMode.ReadOnly,
                 System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             try {
-                if(data.Stride==side*4) Marshal.Copy(data.Scan0,source,0,source.Length);
+                if(data.Stride==side*4) Marshal.Copy(data.Scan0,incoming,0,incoming.Length);
                 else for(int row=0;row<side;row++)
-                    Marshal.Copy(IntPtr.Add(data.Scan0,row*data.Stride),source,row*side*4,side*4);
+                    Marshal.Copy(IntPtr.Add(data.Scan0,row*data.Stride),incoming,row*side*4,side*4);
             } finally {patch.UnlockBits(data);}
+            int index=0;
+            while(index<source.Length && source[index]==incoming[index]) ++index;
+            if(index==source.Length) return previous;
+            Buffer.BlockCopy(incoming,0,source,0,source.Length);
             bool changed=false;
             int low=255,high=0;
             long red=0,green=0,blue=0,sum=0;
