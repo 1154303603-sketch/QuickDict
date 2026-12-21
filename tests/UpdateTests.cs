@@ -28,7 +28,7 @@ namespace QuickDict {
                 Cadence(false,40)==34 && Cadence(false,1000)==250,"motion / active / idle timing");
             ApplyLighting(new Ambient{Level=255,Uniform=true});
             Tests.Pump(350);
-            Tests.Check(bright && capsule.Symbol.Color.R==46,"white desktop");
+            Tests.Check(capsule.Symbol.Color.R==20,"white desktop");
             stage.Background=Brushes.White;
             Tests.Render(stage,Width,Height,"white-orb");
             stage.Background=null;

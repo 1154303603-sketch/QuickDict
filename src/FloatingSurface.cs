@@ -16,7 +16,7 @@ namespace QuickDict {
         }
         // Keep the field flat. Confine the moving highlights to the bevel.
         readonly RotateTransform angle=new RotateTransform(0,.5,.5);
-        readonly Pen specular,underLight,glassEdge,paperBevel;
+        readonly Pen specular,underLight,glassEdge;
         readonly LinearGradientBrush reflection;
         readonly Pen reflectedEdge;
         readonly Brush sheen;
@@ -24,11 +24,9 @@ namespace QuickDict {
         public readonly SolidColorBrush Halo=new SolidColorBrush();
         readonly SolidColorBrush tint=new SolidColorBrush();
         double glass;
-        bool darkTarget,splitTarget,paperTarget;
+        bool darkTarget,splitTarget;
         public FloatingSurface() {
             glassEdge=new Pen(Symbol,.8);
-            paperBevel=new Pen(Ramp(White(245,0),White(120,.12),White(0,.42),
-                Ink(0,.64),Ink(12,.88),Ink(30,1)),1.45);
             reflection=Ramp(White(0,0),White(0,.5),White(0,1));
             reflectedEdge=new Pen(reflection,.92);
             sheen=Ramp(Ink(21,0),Ink(0,.17),White(0,.46),White(32,.88),White(88,1));
@@ -58,17 +56,11 @@ namespace QuickDict {
             "Split",typeof(double),typeof(FloatingSurface),new PropertyMetadata(
                 0.0,(d,e)=>((FloatingSurface)d).Palette()));
         double Split {get{return (double)GetValue(SplitProperty);}}
-        static readonly DependencyProperty PaperProperty=DependencyProperty.Register(
-            "Paper",typeof(double),typeof(FloatingSurface),new FrameworkPropertyMetadata(
-                0.0,FrameworkPropertyMetadataOptions.AffectsRender,(d,e)=>((FloatingSurface)d).Palette()));
-        double Paper {get{return (double)GetValue(PaperProperty);}}
         public double Glass {
             get{return glass;}
             set{glass=value;if(glass==0) rim=null;Palette();}
         }
-        public void Adapt(bool dark,bool split,bool paper=false) {
-            if(paperTarget!=paper) Fade(PaperProperty,Paper,paper,230);
-            paperTarget=paper;
+        public void Adapt(bool dark,bool split) {
             if(darkTarget!=dark) Fade(DarkGroundProperty,DarkGround,dark,300);
             if(splitTarget!=split) Fade(SplitProperty,Split,split,180);
             darkTarget=dark;
@@ -84,10 +76,10 @@ namespace QuickDict {
         }
         void Palette() {
             double dark=DarkGround;
-            Symbol.Color=Blend(UI.Ink.Color,20+232*dark+26*Paper*(1-dark),glass);
+            Symbol.Color=Blend(UI.Ink.Color,20+232*dark,glass);
             // A uniform, translucent wash lifts dark backgrounds slightly.
             // Fade into the theme paper as the capsule opens.
-            tint.Color=Blend(UI.Paper.Color,255-123*dark-106*Paper*(1-dark),glass);
+            tint.Color=Blend(UI.Paper.Color,255-123*dark,glass);
             tint.Opacity=1-(.81-.09*Split)*glass;
             // Keep the fine contrast stroke light as the symbol passes grey.
             Halo.Color=Blend(Colors.White,12,dark*dark*dark);
@@ -123,8 +115,7 @@ namespace QuickDict {
             bounds.Inflate(-.4,-.4);
             radius-=.4;
             if (Glass>0) {
-                double direction=(LightX-.5)*165+Tilt;
-                if(angle.Angle!=direction) angle.Angle=direction;
+                angle.Angle=(LightX-.5)*165+Tilt;
                 dc.DrawRoundedRectangle(tint,null,bounds,radius,radius);
                 // Release the circular distortion before the bar widens.
                 double fade=RimOpacity*Glass*Math.Max(0,1-3*(bounds.Width-bounds.Height)/bounds.Height);
@@ -133,24 +124,19 @@ namespace QuickDict {
                     dc.DrawImage(rim.Image,Face.Value);
                     dc.Pop();
                 }
-                dc.PushOpacity(Glass*(1-.75*DarkGround)*(1-.9*Paper));
+                dc.PushOpacity(Glass*(1-.75*DarkGround));
                 dc.DrawRoundedRectangle(sheen,null,bounds,radius,radius);
                 dc.Pop();
                 dc.PushOpacity(Glass);
                 var inner=bounds;
                 inner.Inflate(-.98,-.98);
-                dc.PushOpacity((1-.8*DarkGround)*(1-Paper));
+                dc.PushOpacity(1-.8*DarkGround);
                 dc.DrawRoundedRectangle(null,underLight,inner,radius-.98,radius-.98);
                 dc.Pop();
-                if(Paper>0) {
-                    dc.PushOpacity(Paper);
-                    dc.DrawRoundedRectangle(null,paperBevel,inner,radius-.98,radius-.98);
-                    dc.Pop();
-                }
                 inner.Inflate(.87,.87);
                 dc.DrawRoundedRectangle(null,specular,inner,radius-.11,radius-.11);
                 dc.Pop();
-                dc.PushOpacity(1-(.86+.08*DarkGround-.11*Paper)*Glass);
+                dc.PushOpacity(1-(.86+.08*DarkGround)*Glass);
                 dc.DrawRoundedRectangle(null,glassEdge,bounds,radius,radius);
                 dc.Pop();
                 if(rim!=null && fade>0) {

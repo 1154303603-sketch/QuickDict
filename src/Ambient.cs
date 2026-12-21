@@ -106,7 +106,7 @@ namespace QuickDict {
         double lastLevel;
         bool sampling;
         bool? whiteInk;
-        bool mixed,bright;
+        bool mixed;
         LightSampler sampler;
         System.Windows.Point rimCenter;
         void UpdateRimPosition() {
@@ -210,12 +210,10 @@ namespace QuickDict {
             // Keep the split state through a small hysteresis band so a grid
             // seam near the threshold cannot flip the tint every sample.
             bool split=mixed?sample.Contrast>82:sample.Split;
-            bool paper=!split && sample.Level>=(bright?227:242) && sample.Contrast<(bright?30:16);
-            if(whiteInk==white && mixed==split && bright==paper) return;
-            bright=paper;
+            if(whiteInk==white && mixed==split) return;
             mixed=split;
             whiteInk=white;
-            capsule.Adapt(white,split,paper);
+            capsule.Adapt(white,split);
         }
     }
 }

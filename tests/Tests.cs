@@ -200,7 +200,7 @@ namespace QuickDict {
                 Tests.Check(down>35 && down<230,"darkening through grey");
                 Tests.Pump(210);
                 Console.WriteLine("Ink during lightening: "+mid+", darkening: "+down);
-                Tests.Check(capsule.Symbol.Color.R>=35 && capsule.Symbol.Color.R<55,"graphite symbol on white");
+                Tests.Check(capsule.Symbol.Color.R<25,"dark symbol on white");
                 ApplyLighting(new Ambient {Level=119,Split=true,Contrast=200});
                 Tests.Check(whiteInk==false && mixed,"stay dark on seam");
                 ApplyLighting(new Ambient {Level=250});Tests.Pump(230);
