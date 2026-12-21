@@ -63,7 +63,7 @@ namespace QuickDict {
                 if(recording) {CaptureShortcut(e);return;}
                 if(e.Key!=Key.Escape) return;
                 if(scroll.Content==home) Dismiss();
-                else if(scroll.Content==shortcutPage) ShowStartup();
+                else if(scroll.Content==shortcutPage || scroll.Content==updatePage) ShowStartup();
                 else if(scroll.Content==aiTranslationPage || scroll.Content==aiModelPage) ShowAiFeatures();
                 else ShowHome();
             };
@@ -80,7 +80,7 @@ namespace QuickDict {
             page.Children.Add(CategoryRow(UI.Appearance,"外观","主题、悬浮按钮、查词窗口长度与缩放",ShowAppearance));
             page.Children.Add(CategoryRow(UI.Search,"查词","拼写纠错、词形还原与划词翻译",ShowLookup));
             page.Children.Add(CategoryRow(UI.Sound,"朗读","离线语音与在线朗读",ShowVoice));
-            page.Children.Add(CategoryRow(UI.Tune,"通用","开机启动、窗口置顶与快捷键",ShowStartup));
+            page.Children.Add(CategoryRow(UI.Tune,"通用","开机启动、窗口置顶、软件更新与快捷键",ShowStartup));
             page.Children.Add(CategoryRow(UI.Spark,"AI 功能","AI 翻译与服务设置",ShowAiFeatures));
             page.Children.Add(CategoryRow("M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 M12 11 V17 M12 7 V7.3",
                 "关于 QuickDict","版本信息、使用技巧与开源致谢",ShowAbout));
@@ -292,6 +292,9 @@ namespace QuickDict {
             general.Children.Add(pin);
             page.Children.Add(Label("运行与显示"));
             page.Children.Add(Card(general));
+            page.Children.Add(Label("软件更新"));
+            page.Children.Add(CategoryRow("M12 3 V15 M7 10 L12 15 L17 10 M4 15 V20 H20 V15",
+                "软件更新","检查新版本与管理自动更新",ShowUpdates,true));
             page.Children.Add(Label("快捷键"));
             var shortcut=CategoryRow("M2 5 H22 V19 H2 Z M6 9 h1 M11 9 h1 M16 9 h1 M7 15 H17",
                 "快捷键设置","组合键与查词窗口弹出位置",ShowShortcuts,true);

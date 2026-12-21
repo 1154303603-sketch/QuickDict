@@ -27,7 +27,7 @@ namespace QuickDict {
             scroll.ScrollToTop();
             scroll.Background=UI.Base;
             if(previous==null || pageHost.ActualWidth<=0) return;
-            bool back=panel==home || (panel==startupPage && previous==shortcutPage) ||
+            bool back=panel==home || (panel==startupPage && (previous==shortcutPage || previous==updatePage)) ||
                 (panel==aiFeaturesPage && (previous==aiTranslationPage || previous==aiModelPage));
             double width=pageHost.ActualWidth;
             var outgoing=new ScrollViewer {Content=previous,Background=UI.Base,IsHitTestVisible=false,Focusable=false,FocusVisualStyle=null,

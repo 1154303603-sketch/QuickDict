@@ -23,6 +23,8 @@ namespace QuickDict {
         public int DoublePressMs=400;
         public int Theme, Size=DefaultSize;
         public bool Online, Startup;
+        public bool AutoUpdate=true;
+        public string Notified="";
         public int Shortcut=LookupShortcut.Initial;
         public bool ShowOrb=true, FixedLookup, UseAi, AiTranslation;
         public bool AiEnabled {get{return UseAi && AiTranslation;}}
@@ -36,6 +38,8 @@ namespace QuickDict {
             using (var k=Registry.CurrentUser.OpenSubKey(Key)) {
                 if (k==null) return false;
                 Theme=Clamp(Read(k,"Theme",0),0,2);
+                AutoUpdate=Read(k,"AutoUpdate",1)!=0;
+                Notified=k.GetValue("NotifiedVersion") as string??"";
                 Size=Clamp(Read(k,"Size",DefaultSize),40,80);
                 LookupWidth=Clamp(Read(k,"LookupWidth",DefaultWidth),MinWidth,MaxWidth);
                 LookupZoom=Clamp(Read(k,"LookupZoom",100),MinZoom,MaxZoom);
@@ -88,6 +92,8 @@ namespace QuickDict {
             try {
                 using (var k=Registry.CurrentUser.CreateSubKey(Key)) {
                     k.SetValue("LayoutVersion",1);
+                    k.SetValue("AutoUpdate",AutoUpdate?1:0);
+                    k.SetValue("NotifiedVersion",Notified);
                     k.SetValue("Size",Size); k.SetValue("Theme",Theme);
                     k.SetValue("LookupWidth",LookupWidth);
                     k.SetValue("LookupZoom",LookupZoom);
@@ -112,9 +118,13 @@ namespace QuickDict {
         }
     }
 
-    class App : Application {
+    partial class App : Application {
         [STAThread]
-        static void Main() {
+        static void Main(string[] args) {
+            if(args.Length==3 && args[0]=="--apply") {
+                try {UpdateInstall.Apply(args[1],args[2]);} catch(Exception) { }
+                return;
+            }
             bool first;
             using (var mutex=new Mutex(true,@"Local\QuickDict.Desktop",out first)) {
                 if (!first) return;
@@ -128,6 +138,7 @@ namespace QuickDict {
         Settings settings;
         LookupShortcut shortcut;
         Forms.NotifyIcon tray;
+        UpdateService updates;
         bool menuOpen;
         protected override void OnStartup(StartupEventArgs e) {
             base.OnStartup(e);
@@ -150,6 +161,18 @@ namespace QuickDict {
             SystemEvents.UserPreferenceChanged += SystemChanged;
             SystemEvents.DisplaySettingsChanged += DisplayChanged;
             if (!existing) {prefs.SetStartup(true); prefs.Save();}
+            updates=new UpdateService(prefs);
+            updates.Idle=()=>settings==null && !menuOpen && floating.UpdateIdle;
+            updates.Shutdown=()=>Shutdown();
+            updates.Notify=NotifyUpdate;
+            tray.BalloonTipClicked+=delegate {
+                if(updateFallback) {updateFallback=false;ViewUpdate();}
+            };
+            if(e.Args.Length==2 && e.Args[0]=="--updated" && UpdateInstall.Confirm(e.Args[1]))
+                updates.Notify("已成功更新至 "+Release.Version);
+            if(e.Args.Length==1 && e.Args[0]=="--update-failed")
+                updates.Status="上次更新安装失败，请检查目录写入权限或文件占用";
+            updates.Start();
         }
         void OpenMenu(System.Drawing.Point point) {
             if(menuOpen) return;
@@ -161,6 +184,7 @@ namespace QuickDict {
             } finally {menuOpen=false;}
         }
         void ToggleOrb() {
+            updateFallback=false;
             prefs.ShowOrb=!prefs.ShowOrb;
             floating.ApplyPreferences();
             if(settings!=null) settings.OrbChanged();
@@ -171,6 +195,7 @@ namespace QuickDict {
         void OpenSettings() {
             if (settings==null) {
                 settings=new Settings(prefs,floating.ApplyPreferences,floating.DeferLighting,shortcut);
+                settings.Updates=updates;
                 settings.Closed += delegate {settings=null;};
                 settings.Show();
             }
@@ -184,6 +209,7 @@ namespace QuickDict {
             Dispatcher.BeginInvoke(new Action(delegate {floating.ResetPosition();}));
         }
         protected override void OnExit(ExitEventArgs e) {
+            if(updates!=null) updates.Stop();
             SystemEvents.UserPreferenceChanged -= SystemChanged;
             SystemEvents.DisplaySettingsChanged -= DisplayChanged;
             if (tray!=null) { tray.Visible=false; tray.Dispose(); }

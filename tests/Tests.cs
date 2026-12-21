@@ -428,6 +428,11 @@ class Tests {
     static int Main(string[] args) {
         try {
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            if(args.Length>0 && args[0]=="package") {
+                UI.Theme(1);
+                PackageTests.Run();
+                return 0;
+            }
             if(args.Length>0 && args[0]=="updates") {
                 UI.Theme(1);
                 new Floating(new Preferences()).CheckUpdates();
