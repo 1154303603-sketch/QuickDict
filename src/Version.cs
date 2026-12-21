@@ -8,6 +8,6 @@ using System.Reflection;
 
 namespace QuickDict {
     static class Release {
-        public const string Version="1.7.4";
+        public const string Version="1.7.5";
     }
 }
