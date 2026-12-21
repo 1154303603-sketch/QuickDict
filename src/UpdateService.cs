@@ -77,9 +77,22 @@ namespace QuickDict {
         static byte[] Get(HttpClient http,string url) {
             using(var response=http.GetAsync(url).GetAwaiter().GetResult()) {
                 if(response.StatusCode==System.Net.HttpStatusCode.NotFound)
-                    throw new IOException("GitHub 上找不到正式版本或更新清单");
+                    throw new FileNotFoundException("GitHub 上找不到正式版本或更新清单");
                 response.EnsureSuccessStatusCode();
                 return response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+            }
+        }
+        internal static Tuple<byte[],byte[]> Metadata(HttpClient http,string version) {
+            var url="https://raw.githubusercontent.com/"+UpdatePackage.Repo+"/updates/"+version+"/manifest.";
+            try {
+                return Tuple.Create(Get(http,url+"json"),Get(http,url+"sig"));
+            } catch(Exception ex) {
+                if(!(ex is FileNotFoundException || ex is HttpRequestException || ex is TaskCanceledException)) throw;
+                // Never mix a branch manifest with a Release signature. Verification
+                // happens outside the fallback so invalid signatures fail closed.
+                var legacy="https://github.com/"+UpdatePackage.Repo+"/releases/download/v"+version+"/manifest.";
+                try {return Tuple.Create(Get(http,legacy+"json"),Get(http,legacy+"sig"));}
+                catch(FileNotFoundException) {throw new IOException("无法读取 updates 分支的更新清单或签名",ex);}
             }
         }
         static Latest LatestRelease(HttpClient http) {
@@ -124,9 +137,8 @@ namespace QuickDict {
                     if(latest==null || latest.draft || latest.prerelease) throw new InvalidDataException("没有正式版本");
                     if(!Newer(latest.tag_name)) {Status="已是最新版本";return;}
                     var version=latest.tag_name.Substring(1);
-                    var url="https://github.com/"+UpdatePackage.Repo+"/releases/download/"+latest.tag_name+"/manifest.";
-                    byte[] data=await Task.Run(()=>Get(http,url+"json"));
-                    byte[] sig=await Task.Run(()=>Get(http,url+"sig"));
+                    var pair=await Task.Run(()=>Metadata(http,version));
+                    byte[] data=pair.Item1,sig=pair.Item2;
                     var m=UpdatePackage.Parse(data,sig,version);
                     var changes=await Task.Run(()=>m.Changes(UpdateInstall.Root));
                     if(!changes.Any(f=>f.path=="QuickDict.exe")) throw new InvalidDataException("版本与程序不匹配");

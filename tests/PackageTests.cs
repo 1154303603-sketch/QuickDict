@@ -31,10 +31,25 @@ namespace QuickDict {
 sealed class PackageTests : HttpMessageHandler {
     string zip;
     bool full;
+    bool missingSignature;
+    int branchReads,legacyReads;
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token) {
         if(request.RequestUri.Host=="api.github.com") {
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){
                 Content=new StringContent("{\"tag_name\":\"v"+QuickDict.Release.Version+"\"}")});
+        }
+        if(request.RequestUri.AbsolutePath.Contains("/manifest.")) {
+            bool branch=request.RequestUri.Host=="raw.githubusercontent.com";
+            string version=QuickDict.Release.Version;
+            string name=request.RequestUri.Segments.Last();
+            Tests.Check(request.RequestUri.AbsoluteUri==(branch?"https://raw.githubusercontent.com/miyabizzz/QuickDict/updates/"+version:
+                "https://github.com/miyabizzz/QuickDict/releases/download/v"+version)+"/"+name,"metadata URL");
+            if(branch) branchReads++; else legacyReads++;
+            if(branch && missingSignature && name=="manifest.sig")
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            byte[] content=File.ReadAllBytes(".cache/release-"+version+"/"+name);
+            if(branch && missingSignature) content[0]^=1;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(content)});
         }
         var r=request.Headers.Range.Ranges.Single();
         var stream=File.OpenRead(zip);
@@ -65,6 +80,14 @@ sealed class PackageTests : HttpMessageHandler {
         var data=File.ReadAllBytes(dir+"manifest.json");
         var sig=File.ReadAllBytes(dir+"manifest.sig");
         var m=QuickDict.UpdatePackage.Parse(data,sig,QuickDict.Release.Version);
+        foreach(bool missing in new[]{false,true}) {
+            var source=new PackageTests{missingSignature=missing};
+            using(var http=new HttpClient(source)) {
+                var pair=QuickDict.UpdateService.Metadata(http,m.version);
+                Tests.Check(source.branchReads==2 && source.legacyReads==(missing?2:0) &&
+                    QuickDict.UpdatePackage.Parse(pair.Item1,pair.Item2,m.version).hash==m.hash,"signed metadata pair");
+            }
+        }
         sig[0]^=1;
         try {QuickDict.UpdatePackage.Parse(data,sig,m.version);throw new Exception("bad signature accepted");}
         catch(InvalidDataException){}

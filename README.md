@@ -10,9 +10,13 @@
 
 ### 维护者打包
 
-在持有原签名密钥的 Windows 账户下构建完整的 bin 目录后，运行 `powershell -NoProfile -File .\tools\package-update.ps1`。把 `.cache\release-版本号` 下的三个文件原样上传到同一个正式 Release，标签使用小写 v 加程序版本号（例如 v1.7.4）。每次发布新版本都要递增版本号。
+在持有原签名密钥的 Windows 账户下构建完整的 bin 目录后，运行 `powershell -NoProfile -File .\tools\package-update.ps1`。使用同一次打包生成的 `.cache\release-版本号` 下的文件。
 
-- `QuickDict-1.7.4-Windows-x64.zip` 是完整包，也是分段下载的数据源。请保留打包脚本生成的文件名，不要重新压缩。
+1. 先将清单和二进制签名原样提交到 `updates` 分支的版本目录，例如 `1.7.5/manifest.json` 和 `1.7.5/manifest.sig`。目录名不带 v，保留历史版本，不要转换换行或编码。
+2. 核对远端文件与本地一致后，发布正式 Release，标签使用小写 v 加程序版本号。1.7.5 过渡版仍需上传 ZIP、清单和签名三个文件。后续版本只上传 ZIP，每次递增版本号。
+3. 客户端从最新正式 Release 确定版本，从 `updates` 分支读取并验证签名。若分支文件无法下载，会尝试从同版本 Release 读取完整的一对文件。签名无效时停止更新。仍停留在 1.7.4 的用户若跳过过渡版，需手动安装新版。
+
+- `QuickDict-1.7.5-Windows-x64.zip` 是完整包，也是分段下载的数据源。请保留打包脚本生成的文件名，不要重新压缩。
 - `manifest.json` 记录文件偏移、长度和 SHA-256。每次从当前版本直接对比目标版本，变更超过 24 个文件或服务器返回完整内容时使用完整包。
 - `manifest.sig` 是清单的 RSA-SHA256 签名。客户端内置公钥。私钥文件位于 `%LOCALAPPDATA%\QuickDict\release-key.dpapi`，由当前 Windows 账户保护。请妥善备份签名环境，切勿上传私钥。丢失原密钥后无法给已有客户端签发新版本。
 
