@@ -758,8 +758,11 @@ namespace QuickDict {
             UI.Add(line,UI.ActionIcon(CopyIcon,()=>CopyText(entry.Word,"单词"),"复制单词",19),1);
             UI.Add(line,SpeakButton(entry),2);
             block.Children.Add(line);
-            if(entry.Phonetic.Length>0) {
-                var ipa=UI.Text("/"+entry.Phonetic+"/",14,UI.Muted);
+            string pronunciation=Phonetics.Display(entry);
+            if(pronunciation.Length>0) {
+                var ipa=UI.Text("/"+pronunciation+"/",16,UI.Muted);
+                ipa.TextWrapping=TextWrapping.Wrap;
+                ipa.TextTrimming=TextTrimming.None;
                 ipa.Margin=new Thickness(0,0,0,8);block.Children.Add(ipa);
             }
             if(entry.Root!=null) {

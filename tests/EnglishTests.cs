@@ -48,8 +48,29 @@ namespace QuickDict {
                 Tests.Check(face.TryGetGlyphTypeface(out glyphs) && glyphs.FontUri.LocalPath.StartsWith(
                     Path.Combine(folder,"assets","MiSans-"),StringComparison.OrdinalIgnoreCase),"portable font "+weight);
                 Console.WriteLine("font "+weight+" "+glyphs.FontUri);
+                if(weight==FontWeights.Normal) foreach(char ch in "əɜːˈˌʊɪʃɡðθŋ") {
+                    ushort id;
+                    Tests.Check(glyphs.CharacterToGlyphMap.TryGetValue(ch,out id) && id!=0 &&
+                        glyphs.GetGlyphOutline(id,16,16).Bounds.Width>0,"IPA glyph "+ch);
+                }
             }
             using(var lex=new Lexicon(Path.Combine(folder,"assets","words.qd"))) {
+                var examples=new StackPanel {Background=UI.Paper};
+                foreach(string item in new[]{"about əˈbaʊt","computer kəmˈpjuːtə","teacher ˈtiːtʃə",
+                        "banana bəˈnɑːnə","world wɜːld","students ˈstjuːdənts","words wɜːdz","air eə"}) {
+                    string[] pair=item.Split(' ');
+                    var entry=lex.Lookup(pair[0],true,false)[0];
+                    var detail=Definition(entry);
+                    var ipa=(TextBlock)detail.Children[1];
+                    Tests.Check(ipa.Text=="/"+pair[1]+"/" && ipa.TextTrimming==TextTrimming.None &&
+                        ipa.TextWrapping==TextWrapping.Wrap,"IPA "+item+" actual "+ipa.Text);
+                    detail.Children.Remove(ipa);
+                    ipa.Text=entry.Word+"   "+ipa.Text;
+                    examples.Children.Add(ipa);
+                }
+                Tests.Check(Phonetics.Display(new Entry {Word="unknown-form"})=="","missing phonetics");
+                Tests.Check(Phonetics.Normalize("əˈbaʊt")=="əˈbaʊt","preserve IPA");
+                Tests.Render(examples,270,310,"ipa-check");
                 using(var second=new Lexicon(Path.Combine(folder,"assets","words.qd"))) {
                     Tests.Check(second.Count==lex.Count && lex.Find("苹果",true).Count>0 &&
                         second.Find("苹果",true).Count>0,"dictionary allows simultaneous readers");
