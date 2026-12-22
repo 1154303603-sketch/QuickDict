@@ -72,7 +72,7 @@ namespace QuickDict {
             try {
                 var m=UpdatePackage.Parse(File.ReadAllBytes(Path.Combine(Root,"manifest.json")),
                     File.ReadAllBytes(Path.Combine(Root,"manifest.sig")),version);
-                if(new Version(version)<=new Version(Release.Version)) throw new InvalidDataException();
+                if(!ReleaseNumber.IsUpgrade(version,Release.Version)) throw new InvalidDataException();
                 var changes=m.Changes(root);
                 using(var ready=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\QuickDict-"+guid.ToString("N"))) {
                     Replace(root,Root,changes,delegate {

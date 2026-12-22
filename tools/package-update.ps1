@@ -19,7 +19,7 @@ try {
     if(!(Get-Content -Raw $pub).Contains([Convert]::ToBase64String($rsa.ExportCspBlob($false)))){throw 'Signing key mismatch'}
     $folderPath=(Resolve-Path $Folder).Path
     $v=(Get-Item "$folderPath\QuickDict.exe").VersionInfo.ProductVersion
-    if($v -notmatch '^\d+\.\d+(\.\d+)?$'){throw 'Invalid version'}
+    if($v -cnotmatch '^[0-9]+(\.[0-9]+){1,3}(-fix[1-9][0-9]*)?$'){throw 'Invalid version'}
     $dest=Join-Path $PWD ".cache\release-$v"
     New-Item -ItemType Directory -Force $dest | Out-Null
     & "$folderPath\voice\python.exe" -I -B tools\portable.py $folderPath "$dest\QuickDict-$v-Windows-x64.zip" $v
