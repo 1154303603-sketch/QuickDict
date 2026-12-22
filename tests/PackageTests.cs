@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Controls;
 using System.Windows;
+using QuickDict;
 
 namespace QuickDict {
     sealed partial class Settings {
@@ -32,18 +33,27 @@ sealed class PackageTests : HttpMessageHandler {
     string zip;
     bool full;
     bool missingSignature;
+    bool limited;
+    string repository="renamed/QuickDict";
     int branchReads,legacyReads;
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token) {
         if(request.RequestUri.Host=="api.github.com") {
+            Tests.Check(request.RequestUri.PathAndQuery=="/repositories/1503099923/releases?per_page=30","stable repository id");
+            if(limited) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
+            string tag="v"+Release.Version;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){
-                Content=new StringContent("{\"tag_name\":\"v"+QuickDict.Release.Version+"\"}")});
+                Content=new StringContent("[{\"tag_name\":\""+tag+"\",\"html_url\":\"https://github.com/"+repository+"/releases/tag/"+tag+"\"}]")});
+        }
+        if(request.RequestUri.AbsolutePath.EndsWith("/releases/latest")) {
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){
+                RequestMessage=new HttpRequestMessage(HttpMethod.Get,"https://github.com/"+repository+"/releases/tag/v1.7.5.1-fix2")});
         }
         if(request.RequestUri.AbsolutePath.Contains("/manifest.")) {
             bool branch=request.RequestUri.Host=="raw.githubusercontent.com";
             string version=QuickDict.Release.Version;
             string name=request.RequestUri.Segments.Last();
-            Tests.Check(request.RequestUri.AbsoluteUri==(branch?"https://raw.githubusercontent.com/miyabizzz/QuickDict/updates/"+version:
-                "https://github.com/miyabizzz/QuickDict/releases/download/v"+version)+"/"+name,"metadata URL");
+            Tests.Check(request.RequestUri.AbsoluteUri==(branch?"https://raw.githubusercontent.com/"+repository+"/updates/"+version:
+                "https://github.com/"+repository+"/releases/download/v"+version)+"/"+name,"metadata URL");
             if(branch) branchReads++; else legacyReads++;
             if(branch && missingSignature && name=="manifest.sig")
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
@@ -51,6 +61,8 @@ sealed class PackageTests : HttpMessageHandler {
             if(branch && missingSignature) content[0]^=1;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(content)});
         }
+        Tests.Check(request.RequestUri.AbsoluteUri=="https://github.com/"+repository+"/releases/download/v"+
+            Release.Version+"/QuickDict-"+Release.Version+"-Windows-x64.zip","renamed ZIP URL");
         var r=request.Headers.Range.Ranges.Single();
         var stream=File.OpenRead(zip);
         var response=new HttpResponseMessage(full?HttpStatusCode.OK:HttpStatusCode.PartialContent);
@@ -64,6 +76,26 @@ sealed class PackageTests : HttpMessageHandler {
         return Task.FromResult(response);
     }
     internal static void Run() {
+        string[] order={"1.7.5","1.7.5-fix1","1.7.5-fix2","1.7.5-fix10","1.7.5.1","1.7.5.1-fix1","1.7.5.2","1.7.5.10","1.7.6"};
+        for(int i=0;i<order.Length;i++)
+            for(int j=0;j<order.Length;j++)
+                Tests.Check(ReleaseNumber.IsUpgrade(order[i],order[j])==(i>j),"version order "+order[i]+" / "+order[j]);
+        Tests.Check(!ReleaseNumber.IsUpgrade("1.7.5.0","1.7.5"),"no reinstall for zero revision");
+        foreach(string invalid in new[]{"1.7.5-fix0","1.7.5-fix","1.7.5-fix-1","1.7.5-fix2147483648","1.7.5.1.2","1.7.5-beta","../1.7.5"}) {
+            ReleaseNumber unused;
+            Tests.Check(!ReleaseNumber.TryParse(invalid,out unused),"reject "+invalid);
+        }
+        var chosen=UpdateService.SelectRelease(new[]{
+            new UpdateService.Latest{tag_name="v1.7.5-fix10"},
+            new UpdateService.Latest{tag_name="v1.7.6",draft=true},
+            new UpdateService.Latest{tag_name="v1.8",prerelease=true},
+            new UpdateService.Latest{tag_name="v1.7.5.1-fix1"},
+            new UpdateService.Latest{tag_name="v1.7.5.1"}});
+        Tests.Check(chosen.tag_name=="v1.7.5.1-fix1","highest stable version wins");
+        using(var http=new HttpClient(new PackageTests{limited=true})) {
+            var latest=UpdateService.LatestRelease(http);
+            Tests.Check(latest.Repository=="renamed/QuickDict" && latest.tag_name=="v1.7.5.1-fix2","rate limited after rename");
+        }
         var prefs=new QuickDict.Preferences();
         int notifications=0;
         var service=new QuickDict.UpdateService(prefs,()=>true,()=>new HttpClient(new PackageTests()));
@@ -83,7 +115,9 @@ sealed class PackageTests : HttpMessageHandler {
         foreach(bool missing in new[]{false,true}) {
             var source=new PackageTests{missingSignature=missing};
             using(var http=new HttpClient(source)) {
-                var pair=QuickDict.UpdateService.Metadata(http,m.version);
+                var latest=UpdateService.LatestRelease(http);
+                m.Repository=latest.Repository;
+                var pair=QuickDict.UpdateService.Metadata(http,m.version,m.Repository);
                 Tests.Check(source.branchReads==2 && source.legacyReads==(missing?2:0) &&
                     QuickDict.UpdatePackage.Parse(pair.Item1,pair.Item2,m.version).hash==m.hash,"signed metadata pair");
             }

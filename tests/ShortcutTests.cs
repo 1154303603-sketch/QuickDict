@@ -88,8 +88,8 @@ namespace QuickDict {
             Tests.Pump(390);
             var about=(StackPanel)scroll.Content;
             var sections=(Grid)((Border)about.Children[5]).Child;
-            Tests.Check(VocabularyLabel().Contains("770,106") && BuildLabel()=="版本 "+
-                typeof(Settings).Assembly.GetName().Version.ToString(Release.Version.Split('.').Length),"about metadata");
+            Tests.Check(VocabularyLabel().Contains("770,106") && BuildLabel()=="版本 "+Release.Version &&
+                typeof(Settings).Assembly.GetName().Version.ToString(Release.Numeric.Split('.').Length)==Release.Numeric,"about metadata");
             for(int i=0;i<3;i++) {
                 ((Button)sections.Children[i+1]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Tests.Pump(245);

@@ -24,8 +24,9 @@ namespace QuickDict {
         public string hash {get;set;}
         public long length {get;set;}
         public UpdateFile[] files {get;set;}
-        public const string Repo="miyabizzz/QuickDict";
-        internal string URL {get{return "https://github.com/"+Repo+"/releases/download/v"+version+"/QuickDict-"+version+"-Windows-x64.zip";}}
+        internal const string FallbackRepo="miyabizzz/QuickDict";
+        internal string Repository=FallbackRepo;
+        internal string URL {get{return "https://github.com/"+Repository+"/releases/download/v"+version+"/QuickDict-"+version+"-Windows-x64.zip";}}
         internal static string Digest(string file) {
             using(var sha=SHA256.Create())
             using(var input=File.OpenRead(file)) return BitConverter.ToString(sha.ComputeHash(input)).Replace("-","").ToLowerInvariant();
@@ -45,8 +46,8 @@ namespace QuickDict {
             }
             var m=new JavaScriptSerializer().Deserialize<UpdatePackage>(Encoding.UTF8.GetString(data));
             var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if(m==null || m.version!=wanted || m.files==null || m.length<=0 ||
-                !Regex.IsMatch(wanted,@"^\d+\.\d+(\.\d+)?$")) throw new InvalidDataException("版本清单不匹配");
+            ReleaseNumber.Parse(wanted);
+            if(m==null || m.version!=wanted || m.files==null || m.length<=0) throw new InvalidDataException("版本清单不匹配");
             foreach(var f in m.files)
                 if(!ValidPath(f.path) || !names.Add(f.path) || f.size<0 || f.start<0 ||
                     f.packed<=0 || f.start>m.length-f.packed || !Regex.IsMatch(f.hash,@"^[a-f0-9]{64}$"))

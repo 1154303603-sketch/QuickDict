@@ -10,7 +10,9 @@ using System.Collections.Generic;
 
 namespace QuickDict {
     sealed class UpdateService {
-        sealed class Latest {
+        internal sealed class Latest {
+            public string html_url {get;set;}
+            internal string Repository;
             public string tag_name {get;set;}
             public string body {get;set;}
             public bool draft {get;set;}
@@ -82,44 +84,66 @@ namespace QuickDict {
                 return response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
             }
         }
-        internal static Tuple<byte[],byte[]> Metadata(HttpClient http,string version) {
-            var url="https://raw.githubusercontent.com/"+UpdatePackage.Repo+"/updates/"+version+"/manifest.";
+        internal static Tuple<byte[],byte[]> Metadata(HttpClient http,string version,string repository) {
+            var url="https://raw.githubusercontent.com/"+repository+"/updates/"+version+"/manifest.";
             try {
                 return Tuple.Create(Get(http,url+"json"),Get(http,url+"sig"));
             } catch(Exception ex) {
                 if(!(ex is FileNotFoundException || ex is HttpRequestException || ex is TaskCanceledException)) throw;
                 // Never mix a branch manifest with a Release signature. Verification
                 // happens outside the fallback so invalid signatures fail closed.
-                var legacy="https://github.com/"+UpdatePackage.Repo+"/releases/download/v"+version+"/manifest.";
+                var legacy="https://github.com/"+repository+"/releases/download/v"+version+"/manifest.";
                 try {return Tuple.Create(Get(http,legacy+"json"),Get(http,legacy+"sig"));}
                 catch(FileNotFoundException) {throw new IOException("无法读取 updates 分支的更新清单或签名",ex);}
             }
         }
-        static Latest LatestRelease(HttpClient http) {
-            var api="https://api.github.com/repos/"+UpdatePackage.Repo+"/releases/latest";
-            using(var result=http.GetAsync(api).GetAwaiter().GetResult()) {
-                if((int)result.StatusCode!=403 && (int)result.StatusCode!=429) {
-                    result.EnsureSuccessStatusCode();
-                    return new JavaScriptSerializer().Deserialize<Latest>(result.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+        internal static Latest SelectRelease(IEnumerable<Latest> releases) {
+            Latest best=null;
+            ReleaseNumber highest=default(ReleaseNumber);
+            foreach(var item in releases) {
+                ReleaseNumber number;
+                if(item==null || item.draft || item.prerelease || String.IsNullOrEmpty(item.tag_name) ||
+                   item.tag_name[0]!='v' || !ReleaseNumber.TryParse(item.tag_name.Substring(1),out number)) continue;
+                if(best==null || number.CompareTo(highest)>0) {
+                    best=item;
+                    highest=number;
                 }
             }
-            // The public latest-release redirect also works without an API quota.
-            string releases="https://github.com/"+UpdatePackage.Repo+"/releases/";
-            using(var response=http.GetAsync(releases+"latest",HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult()) {
-                response.EnsureSuccessStatusCode();
-                var location=response.RequestMessage.RequestUri.AbsoluteUri;
-                if(!location.StartsWith(releases+"tag/",StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("暂时无法确认 GitHub 最新版本，请稍后重试");
-                return new Latest {tag_name=location.Substring(releases.Length+4)};
+            return best;
+        }
+        internal static Latest LatestRelease(HttpClient http) {
+            // The repository ID survives account and repository renames.
+            const string api="https://api.github.com/repositories/1503099923/releases?per_page=30";
+            Latest latest=null;
+            try {
+                using(var result=http.GetAsync(api).GetAwaiter().GetResult()) {
+                    if(result.IsSuccessStatusCode) {
+                        var list=new JavaScriptSerializer().Deserialize<Latest[]>(result.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                        if(list!=null) latest=SelectRelease(list);
+                    }
+                }
+            } catch(HttpRequestException) { }
+              catch(TaskCanceledException) { }
+            if(latest==null) {
+                string fallback="https://github.com/"+UpdatePackage.FallbackRepo+"/releases/latest";
+                using(var response=http.GetAsync(fallback,HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult()) {
+                    response.EnsureSuccessStatusCode();
+                    latest=new Latest {html_url=response.RequestMessage.RequestUri.AbsoluteUri};
+                }
             }
+            // Only use the owner/name from a canonical GitHub release URL.
+            // A redirect must never supply the download host or bypass signature checks.
+            var match=System.Text.RegularExpressions.Regex.Match(latest.html_url??"",
+                @"\Ahttps://github\.com/([a-zA-Z0-9-]+/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)/releases/tag/(v[0-9.]+(?:-fix[0-9]+)?)\z");
+            if(!match.Success || (latest.tag_name!=null && latest.tag_name!=match.Groups[2].Value))
+                throw new InvalidDataException("无法确认 GitHub 发布地址或版本标签");
+            latest.Repository=match.Groups[1].Value;
+            latest.tag_name=match.Groups[2].Value;
+            return latest;
         }
         internal static bool Newer(string tag) {
-            Version v;
-            if(String.IsNullOrEmpty(tag) || !System.Text.RegularExpressions.Regex.IsMatch(tag,@"^v\d+\.\d+(\.\d+)?$") ||
-               !Version.TryParse(tag.Substring(1),out v)) throw new InvalidDataException("版本标签格式错误");
-            var current=new Version(Release.Version);
-            return new Version(v.Major,v.Minor,Math.Max(0,v.Build))>
-                new Version(current.Major,current.Minor,Math.Max(0,current.Build));
+            if(String.IsNullOrEmpty(tag) || tag[0]!='v') throw new InvalidDataException("版本标签格式错误");
+            return ReleaseNumber.IsUpgrade(tag.Substring(1),Release.Version);
         }
         internal async void Check(bool install) {
             if(Busy) return;
@@ -137,9 +161,10 @@ namespace QuickDict {
                     if(latest==null || latest.draft || latest.prerelease) throw new InvalidDataException("没有正式版本");
                     if(!Newer(latest.tag_name)) {Status="已是最新版本";return;}
                     var version=latest.tag_name.Substring(1);
-                    var pair=await Task.Run(()=>Metadata(http,version));
+                    var pair=await Task.Run(()=>Metadata(http,version,latest.Repository));
                     byte[] data=pair.Item1,sig=pair.Item2;
                     var m=UpdatePackage.Parse(data,sig,version);
+                    m.Repository=latest.Repository;
                     var changes=await Task.Run(()=>m.Changes(UpdateInstall.Root));
                     if(!changes.Any(f=>f.path=="QuickDict.exe")) throw new InvalidDataException("版本与程序不匹配");
                     Next=version;Notes=latest.body??"";
