@@ -189,7 +189,7 @@ namespace QuickDict {
         }
         void UpdateGlass() {
             if (backdrop==null) return;
-            if (!IsVisible || capsule.Glass==0 || closed) backdrop.Hide();
+            if (!IsVisible || capsule.Glass==0 || closed || flatBackdrop) backdrop.Hide();
             else backdrop.Place(handle,center.X,center.Y,prefs.Size,scale,capsule.Glass);
         }
         Rect Area(Point point) {

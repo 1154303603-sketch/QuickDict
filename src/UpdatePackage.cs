@@ -24,7 +24,7 @@ namespace QuickDict {
         public string hash {get;set;}
         public long length {get;set;}
         public UpdateFile[] files {get;set;}
-        public const string Repo="1154303603-sketch/QuickDict";
+        public const string Repo="miyabizzz/QuickDict";
         internal string URL {get{return "https://github.com/"+Repo+"/releases/download/v"+version+"/QuickDict-"+version+"-Windows-x64.zip";}}
         internal static string Digest(string file) {
             using(var sha=SHA256.Create())

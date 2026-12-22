@@ -96,7 +96,7 @@ namespace QuickDict {
                 output[k]=(byte)b;output[k+1]=(byte)g;output[k+2]=(byte)r;output[k+3]=(byte)a;
             }
             if(!changed && previous!=null) return previous;
-            if(high-low<9 && sum<rays.Length*100L) return previous=null;
+            if(high-low<(previous==null?9:6) && sum<rays.Length*(previous==null?100L:64L)) return previous=null;
             var reflection=Colors.Transparent;
             if(sum>0) {
                 double strength=Math.Min(1,(high-low)/90.0)*Math.Min(1,Math.Sqrt((double)sum/rays.Length)/36);

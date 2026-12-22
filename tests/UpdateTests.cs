@@ -11,6 +11,18 @@ namespace QuickDict {
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern int GetMenuItemCount(IntPtr menu);
         public void CheckUpdates() {
+            var refresh=new SceneRefresh();
+            refresh.Schedule(0,350);
+            Tests.Check(!refresh.Take(300) && refresh.Take(350),"wait for minimize animation");
+            refresh.Schedule(380,350);refresh.Schedule(390,350);
+            Tests.Check(!refresh.Take(740) && refresh.Take(750) && !refresh.Take(1200),"trailing scene refresh survives throttle");
+            refresh.Schedule(int.MaxValue-50,100);
+            Tests.Check(!refresh.Take(int.MaxValue) && refresh.Take(int.MinValue+50),"refresh across tick wrap");
+            var gate=new RimGate();
+            Tests.Check(gate.Hold(true,false,false) && !gate.Hold(true,true,false) &&
+                gate.Hold(true,false,false) && !gate.Hold(true,false,false),"keep rim on transient loss");
+            Tests.Check(gate.Hold(false,true,false) && !gate.Hold(false,true,true),"no delayed motion");
+            Tests.Check(new Ambient{Red=90}.ChangedFrom(new Ambient{Blue=255}),"similar brightness color switch");
             var map=new RimMap(44);
             using(var sample=new System.Drawing.Bitmap(63,63))
             using(var g=System.Drawing.Graphics.FromImage(sample)) {
@@ -22,6 +34,14 @@ namespace QuickDict {
                     "reused GDI surface and cached inset projection");
                 g.Clear(System.Drawing.Color.White);
                 Tests.Check(Ambient.Measure(sample,26).Uniform && map.Project(sample,inset)==null,"clear obsolete rim");
+                g.Clear(System.Drawing.Color.FromArgb(12,2,38));
+                g.FillEllipse(System.Drawing.Brushes.White,9,9,44,44);
+                var desktop=Ambient.Measure(sample,26);
+                Tests.Check(desktop.FlatField(false) && desktop.WhiteIcon(false),"ignore stale bright center after minimize");
+                Tests.Check(new Ambient{Range=17}.FlatField(true) && !new Ambient{Range=17}.FlatField(false),
+                    "flat field hysteresis");
+                g.FillRectangle(System.Drawing.Brushes.White,0,0,31,63);
+                Tests.Check(!Ambient.Measure(sample,26).FlatField(true),"restore blur on seam");
             }
             PrepareOrb();
             Tests.Check(!following && !IsVisible && Cadence(true,1000)==17 &&

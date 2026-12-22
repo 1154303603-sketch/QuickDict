@@ -12,8 +12,18 @@ namespace QuickDict {
         public double Level;
         public bool Split;
         public bool Uniform;
-        public int Contrast;
+        public int Contrast,Range;
+        public int Red,Green,Blue;
+        public bool ChangedFrom(Ambient other) {
+            return Math.Abs(Red-other.Red)>48 || Math.Abs(Green-other.Green)>48 ||
+                Math.Abs(Blue-other.Blue)>48 || Math.Abs(Contrast-other.Contrast)>64;
+        }
         public RimFrame Rim;
+        // A flat field needs no blur. The transparent WPF face then shows
+        // the live desktop even if DWM retained the previous window texture.
+        public bool FlatField(bool wasFlat) {
+            return Range<=(wasFlat?24:12);
+        }
         public bool WhiteIcon(bool? previous) {
             // Two thresholds keep the contrast stable on moving boundaries.
             return Level<(previous.HasValue?(previous.Value?141:113):127);
@@ -25,7 +35,7 @@ namespace QuickDict {
         public static Ambient Measure(Bitmap patch,int radius,int[] values=null) {
             if(values==null) values=new int[24];
             int center=patch.Width/2;
-            int total=0;
+            int total=0,r=0,g=0,b=0;
             int delta=0;
             Color first=patch.GetPixel(center+radius,center);
             for(int i=0;i<values.Length;i++) {
@@ -36,6 +46,7 @@ namespace QuickDict {
                 values[i]=(54*c.R+183*c.G+19*c.B)>>8;
                 delta=Math.Max(delta,Math.Max(Math.Abs(c.R-first.R),Math.Max(Math.Abs(c.G-first.G),Math.Abs(c.B-first.B))));
                 total+=values[i];
+                r+=c.R;g+=c.G;b+=c.B;
             }
             Array.Sort(values);
             int contrast=values[19]-values[4];
@@ -45,10 +56,30 @@ namespace QuickDict {
             // range as soon as one sample crosses the halfway point.
             return new Ambient {
                 Level=split?mean:.65*mean+.35*(values[11]+values[12])/2,
-                Split=split, Contrast=contrast, Uniform=delta<=5
+                Red=r/values.Length,Green=g/values.Length,Blue=b/values.Length,
+                Split=split, Contrast=contrast, Range=delta, Uniform=delta<=5
             };
         }
 
+    }
+    // The foreground handle can change before DWM finishes minimizing.
+    // Keep the final refresh queued even when several switches overlap.
+    sealed class SceneRefresh {
+        int? due,last;
+        public void Schedule(int now,int delay) { due=unchecked(now+delay); }
+        public bool Take(int now) {
+            if(!due.HasValue || unchecked(now-due.Value)<0 ||
+                (last.HasValue && unchecked((uint)(now-last.Value))<400)) return false;
+            last=now;due=null;return true;
+        }
+        public bool Pending { get{return due.HasValue;} }
+    }
+    sealed class RimGate {
+        bool confirming;
+        public bool Hold(bool hadRim,bool hasRim,bool motion) {
+            if(motion || hadRim==hasRim) return confirming=false;
+            return confirming=!confirming;
+        }
     }
     // Owned by a single in-flight sample. Reuse both the GDI surface and its
     // drawing context, and read the optical patch directly from that surface.
@@ -68,7 +99,7 @@ namespace QuickDict {
             graphics=Graphics.FromImage(background);
         }
         public void Dispose() {graphics.Dispose();background.Dispose();}
-        public Ambient? Read(int x,int y) {
+        public Ambient? Read(int x,int y,bool wasFlat) {
             try {
                 // Contrast/icon tone must come from outside the orb. Sampling
                 // under the orb reads our own tint and can oscillate on high
@@ -77,7 +108,7 @@ namespace QuickDict {
                 // halves the achievable sampling rate.
                 graphics.CopyFromScreen(x-center,y-center,0,0,background.Size,CopyPixelOperation.SourceCopy);
                 var sample=Ambient.Measure(background,outer,values);
-                if(!sample.Uniform) sample.Rim=map.Project(background,center-map.Radius);
+                if(!sample.FlatField(wasFlat)) sample.Rim=map.Project(background,center-map.Radius);
                 return sample;
             } catch(Win32Exception) {return null;}
               catch(ExternalException) {return null;}
@@ -93,14 +124,16 @@ namespace QuickDict {
         [DllImport("user32.dll")]
         static extern IntPtr GetForegroundWindow();
         IntPtr lastForeground;
-        int refreshedAt;
+        readonly SceneRefresh sceneRefresh=new SceneRefresh();
+        readonly RimGate rimGate=new RimGate();
+        Ambient? settledScene;
+        bool flatBackdrop;
+        int? failedSince;
         void RefreshScene() {
-            capsule.SetRim(null);lastRim=null;whiteInk=null;
-            capsule.InvalidateVisual();
-            if(backdrop==null || unchecked(Environment.TickCount-refreshedAt)<400 && refreshedAt!=0) return;
-            refreshedAt=Environment.TickCount;
+            if(backdrop==null || flatBackdrop) return;
+            ++lightEpoch;
             try {backdrop.RefreshScene();UpdateGlass();}
-            catch(COMException) { /* Retain the WPF surface while the desktop compositor recovers. */ }
+            catch(COMException) {sceneRefresh.Schedule(Environment.TickCount,1200);}
         }
         RimFrame lastRim;
         double lastLevel;
@@ -135,6 +168,8 @@ namespace QuickDict {
             lastChange=Environment.TickCount;
             if(following) {if(!pauseStart.HasValue) SetCadence(Cadence(dragging||docking,0));return;}
             following=true;
+            settledScene=null;
+            sceneRefresh.Schedule(lastChange,350);
             if(lightWatch==null) {
                 lightWatch=new DispatcherTimer(DispatcherPriority.Background);
                 lightWatch.Tick+=delegate {
@@ -143,12 +178,14 @@ namespace QuickDict {
                     if(pauseStart.HasValue && unchecked((uint)(now-pauseStart.Value))<360) return;
                     pauseStart=null;
                     IntPtr foreground=GetForegroundWindow();
-                    if(foreground!=lastForeground) {
+                    if(foreground!=IntPtr.Zero && foreground!=lastForeground) {
                         lastForeground=foreground;
                         ++lightEpoch;
-                        RefreshScene();
+                        settledScene=null;
+                        sceneRefresh.Schedule(now,350);
                         lastChange=now;
                     }
+                    if(!moving && !dragging && !docking && sceneRefresh.Take(now)) RefreshScene();
                     SetCadence(Cadence(dragging||docking,unchecked(now-lastChange)));
                     SampleLighting();
                 };
@@ -170,6 +207,7 @@ namespace QuickDict {
             if(!following || pauseStart.HasValue || sampling || closed || !IsVisible || expanded || moving || capsule.Glass==0) return;
             sampling=true;
             int epoch=lightEpoch;
+            bool wasFlat=flatBackdrop;
             lastRead=Environment.TickCount;
             int x=(int)Math.Round(center.X*scale),y=(int)Math.Round(center.Y*scale);
             int size=(int)Math.Round(prefs.Size*scale);
@@ -179,18 +217,41 @@ namespace QuickDict {
                         ReleaseSampler();
                         sampler=new LightSampler(size);
                     }
-                    return sampler.Read(x,y);
+                    return sampler.Read(x,y,wasFlat);
                 });
                 if(epoch!=lightEpoch || closed || moving || expanded || size!=(int)Math.Round(prefs.Size*scale)) return;
-                if(!sample.HasValue) {
-                    capsule.SetRim(null);lastRim=null;whiteInk=null;
+                int now=Environment.TickCount;
+                if(!sample.HasValue || unchecked((uint)(now-lastRead))>250) {
+                    if(!failedSince.HasValue) {failedSince=now;FollowMotion();}
+                    else if(unchecked((uint)(now-failedSince.Value))>750 && lastRim!=null) {
+                        capsule.SetRim(null);lastRim=null;
+                    }
                     return;
                 }
+                if(failedSince.HasValue && !sceneRefresh.Pending) sceneRefresh.Schedule(now,150);
+                failedSince=null;
                 double drift=Math.Max(Math.Abs(center.X*scale-x),Math.Abs(center.Y*scale-y));
                 if(drift>size*.35) return;
                 var next=sample.Value;
-                if(unchecked(Environment.TickCount-lastRead)>250) next.Rim=null;
-                if(!dragging && !docking && Math.Abs(next.Level-lastLevel)>64) RefreshScene();
+                bool flat=next.FlatField(flatBackdrop);
+                if(flat!=flatBackdrop && drift<=size*.24) {
+                    flatBackdrop=flat;
+                    if(flat) {
+                        capsule.SetRim(null);lastRim=null;
+                    } else sceneRefresh.Schedule(now,100);
+                    UpdateGlass();
+                    FollowMotion();
+                }
+                if(flatBackdrop) next.Rim=null;
+                if(dragging || docking) settledScene=null;
+                else if(!settledScene.HasValue || next.ChangedFrom(settledScene.Value)) {
+                    if(settledScene.HasValue && !sceneRefresh.Pending) sceneRefresh.Schedule(now,250);
+                    var stats=next;stats.Rim=null;settledScene=stats;
+                    FollowMotion();
+                }
+                if(rimGate.Hold(lastRim!=null,next.Rim!=null,dragging||docking)) {
+                    next.Rim=lastRim;FollowMotion();
+                }
                 if(next.Rim!=lastRim || Math.Abs(next.Level-lastLevel)>2) FollowMotion();
                 lastLevel=next.Level;
                 lastRim=next.Rim;
