@@ -1,0 +1,30 @@
+name: QuickDict PR
+on:
+  push:
+    branches: ['codex/**']
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: quickdict-pr-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  open-pr:
+    if: github.repository == 'miyabizzz/QuickDict' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Open a PR if this branch has none
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          existing=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" --state open --json number --jq 'length')
+          if [[ "$existing" != 0 ]]; then exit 0; fi
+          title=${MESSAGE%%$'\n'*}
+          body=${MESSAGE#"$title"}
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
+            --title "${title:-QuickDict update}" --body "${body:-请查看本次 QuickDict 变更。}"
