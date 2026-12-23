@@ -129,7 +129,15 @@ namespace QuickDict {
         Ambient? settledScene;
         bool flatBackdrop;
         int? failedSince;
+        int lastFaceRefresh;
+        void RefreshFace(int now) {
+            // A flat desktop has no compositor backdrop, and an unchanged
+            // sample need not change any WPF property. Redraw the face itself.
+            lastFaceRefresh=now;
+            capsule.InvalidateVisual();
+        }
         void RefreshScene() {
+            RefreshFace(Environment.TickCount);
             if(backdrop==null || flatBackdrop) return;
             ++lightEpoch;
             try {backdrop.RefreshScene();UpdateGlass();}
@@ -180,12 +188,18 @@ namespace QuickDict {
                     IntPtr foreground=GetForegroundWindow();
                     if(foreground!=IntPtr.Zero && foreground!=lastForeground) {
                         lastForeground=foreground;
+                        RefreshFace(now);
                         ++lightEpoch;
                         settledScene=null;
                         sceneRefresh.Schedule(now,350);
                         lastChange=now;
                     }
-                    if(!moving && !dragging && !docking && sceneRefresh.Take(now)) RefreshScene();
+                    if(!moving && !dragging && !docking) {
+                        if(sceneRefresh.Take(now)) RefreshScene();
+                        // Some overlays never change foreground ownership. Use
+                        // the existing idle tick, without capturing extra frames.
+                        else if(unchecked((uint)(now-lastFaceRefresh))>=2000) RefreshFace(now);
+                    }
                     SetCadence(Cadence(dragging||docking,unchecked(now-lastChange)));
                     SampleLighting();
                 };
@@ -228,7 +242,10 @@ namespace QuickDict {
                     }
                     return;
                 }
-                if(failedSince.HasValue && !sceneRefresh.Pending) sceneRefresh.Schedule(now,150);
+                if(failedSince.HasValue) {
+                    RefreshFace(now);
+                    if(!sceneRefresh.Pending) sceneRefresh.Schedule(now,150);
+                }
                 failedSince=null;
                 double drift=Math.Max(Math.Abs(center.X*scale-x),Math.Abs(center.Y*scale-y));
                 if(drift>size*.35) return;
@@ -236,6 +253,7 @@ namespace QuickDict {
                 bool flat=next.FlatField(flatBackdrop);
                 if(flat!=flatBackdrop && drift<=size*.24) {
                     flatBackdrop=flat;
+                    RefreshFace(now);
                     if(flat) {
                         capsule.SetRim(null);lastRim=null;
                     } else sceneRefresh.Schedule(now,100);

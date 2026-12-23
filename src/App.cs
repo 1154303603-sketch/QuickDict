@@ -26,8 +26,8 @@ namespace QuickDict {
         public bool AutoUpdate=true;
         public string Notified="";
         public int Shortcut=LookupShortcut.Initial;
-        public bool ShowOrb=true, FixedLookup, UseAi, AiTranslation;
-        public bool AiEnabled {get{return UseAi && AiTranslation;}}
+        public bool ShowOrb=true, FixedLookup, PreferAi, AiTranslation;
+        public bool AiEnabled {get{return AiTranslation && Ai.Ready;}}
         public bool UseFixedLookup {get{return !ShowOrb || FixedLookup;}}
         public const int CenterX=500, UpperY=220;
         public int LookupX=CenterX,LookupY=UpperY;
@@ -55,8 +55,8 @@ namespace QuickDict {
                 ShowOrb=Read(k,"ShowOrb",1)!=0;
                 FixedLookup=Read(k,"FixedLookup",0)!=0;
                 int legacyAi=Read(k,"AiEnabled",0);
-                UseAi=Read(k,"UseAi",legacyAi)!=0;
-                AiTranslation=Read(k,"AiTranslation",legacyAi)!=0;
+                PreferAi=Read(k,"PreferAi",0)!=0;
+                AiTranslation=Read(k,"AiTranslation",legacyAi)!=0 && Read(k,"UseAi",1)!=0;
                 LookupX=Clamp(Read(k,"LookupX",CenterX),0,1000);
                 LookupY=Clamp(Read(k,"LookupY",UpperY),0,1000);
                 Ai.Load(k);
@@ -104,7 +104,8 @@ namespace QuickDict {
                     k.SetValue("DoublePressMs",DoublePressMs);
                     k.SetValue("Online",Online?1:0);
                     k.SetValue("ShowOrb",ShowOrb?1:0);
-                    k.SetValue("UseAi",UseAi?1:0);
+                    k.DeleteValue("UseAi",false);
+                    k.SetValue("PreferAi",PreferAi?1:0);
                     k.SetValue("AiTranslation",AiTranslation?1:0);
                     k.SetValue("AiEnabled",AiEnabled?1:0);
                     k.SetValue("FixedLookup",FixedLookup?1:0);
@@ -121,6 +122,8 @@ namespace QuickDict {
     partial class App : Application {
         [STAThread]
         static void Main(string[] args) {
+            if(args.Length==1 && args[0]=="--uninstall"){Maintenance.Ask();return;}
+            if(args.Length==2 && args[0]=="--remove"){Environment.ExitCode=Maintenance.Remove(int.Parse(args[1]));return;}
             if(args.Length==3 && args[0]=="--apply") {
                 try {UpdateInstall.Apply(args[1],args[2]);} catch(Exception) { }
                 return;
@@ -139,6 +142,7 @@ namespace QuickDict {
         LookupShortcut shortcut;
         Forms.NotifyIcon tray;
         UpdateService updates;
+        readonly ComponentJobs jobs=new ComponentJobs();
         bool menuOpen;
         protected override void OnStartup(StartupEventArgs e) {
             base.OnStartup(e);
@@ -162,7 +166,14 @@ namespace QuickDict {
             SystemEvents.DisplaySettingsChanged += DisplayChanged;
             if (!existing) {prefs.SetStartup(true); prefs.Save();}
             updates=new UpdateService(prefs);
+            jobs.BeforeWrite=floating.StopWorkers;
+            jobs.AfterWrite=()=>{
+                if(prefs.Online && !Packs.Voice){prefs.Online=false;prefs.Save();}
+                floating.ApplyPreferences();
+            };
+            updates.InstallBlocked=()=>jobs.Active || Packs.Busy;
             updates.Idle=()=>settings==null && !menuOpen && floating.UpdateIdle;
+            updates.CanRestart=()=>!menuOpen && floating.UpdateIdle;
             updates.Shutdown=()=>Shutdown();
             updates.Notify=NotifyUpdate;
             tray.BalloonTipClicked+=delegate {
@@ -195,7 +206,7 @@ namespace QuickDict {
         void OpenSettings() {
             if (settings==null) {
                 settings=new Settings(prefs,floating.ApplyPreferences,floating.DeferLighting,shortcut);
-                settings.Updates=updates;
+                settings.BindTasks(jobs,updates);
                 settings.Closed += delegate {settings=null;};
                 settings.Show();
             }

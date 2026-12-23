@@ -21,8 +21,8 @@ namespace QuickDict {
         readonly Action resized;
         readonly Action deferLighting;
         readonly TextBlock feedback=UI.Text("",12,UI.Muted);
-        readonly TextBlock voiceHint=UI.Text("",12,UI.Muted);
-        StackPanel home, appearancePage, voicePage, startupPage, shortcutPage;
+        TextBlock voiceHint=UI.Text("",12,UI.Muted);
+        StackPanel home, appearancePage, startupPage, shortcutPage;
         bool dismissing;
 
         public Settings(Preferences preferences, Action changeSize, Action pauseSampling,LookupShortcut shortcut=null) {
@@ -48,6 +48,7 @@ namespace QuickDict {
                     pageHost.ActualHeight+25),23,23);
             };
             shell.Children.Add(pageHost);
+            drawerHost=shell;
 
             feedback.Margin=new Thickness(28,0,28,12);
             Grid.SetRow(feedback,1); shell.Children.Add(feedback);
@@ -60,14 +61,17 @@ namespace QuickDict {
                 UI.Animate(card,OpacityProperty,0,1,210);
             };
             PreviewKeyDown+=delegate(object s,KeyEventArgs e){
+                if(drawer!=null){if(e.Key==Key.Escape)HideDrawer(null);e.Handled=true;return;}
                 if(recording) {CaptureShortcut(e);return;}
                 if(e.Key!=Key.Escape) return;
                 if(scroll.Content==home) Dismiss();
-                else if(scroll.Content==shortcutPage || scroll.Content==updatePage) ShowStartup();
+                else if(scroll.Content==shortcutPage || scroll.Content==updatePage || scroll.Content==componentPage) ShowStartup();
+                else if(scroll.Content==aiFeaturesPage) ShowTranslationSettings();
                 else if(scroll.Content==aiTranslationPage || scroll.Content==aiModelPage) ShowAiFeatures();
                 else ShowHome();
             };
             Deactivated+=delegate {EndRecording();};
+            Closed+=delegate {UnbindTasks();};
             ShowHome();
         }
 
@@ -76,12 +80,13 @@ namespace QuickDict {
             var page=new StackPanel {Margin=new Thickness(24,16,24,12)};
             var header=HomeHeader();
             header.Margin=new Thickness(0,0,0,12);
-            page.Children.Add(header);
+            var top=new StackPanel();
+            homeTasks=new StackPanel();
+            top.Children.Add(header);top.Children.Add(homeTasks);page.Children.Add(top);
+            BuildHomeTasks();
             page.Children.Add(CategoryRow(UI.Appearance,"外观","主题、悬浮按钮、查词窗口长度与缩放",ShowAppearance));
-            page.Children.Add(CategoryRow(UI.Search,"查词","拼写纠错、词形还原与划词翻译",ShowLookup));
-            page.Children.Add(CategoryRow(UI.Sound,"朗读","离线语音与在线朗读",ShowVoice));
-            page.Children.Add(CategoryRow(UI.Tune,"通用","开机启动、窗口置顶、软件更新与快捷键",ShowStartup));
-            page.Children.Add(CategoryRow(UI.Spark,"AI 功能","AI 翻译与服务设置",ShowAiFeatures));
+            page.Children.Add(CategoryRow(UI.Search,"查词、翻译与朗读","查词辅助、翻译模式与朗读语音",ShowLookup));
+            page.Children.Add(CategoryRow(UI.Tune,"通用","运行与显示、系统与快捷键",ShowStartup));
             page.Children.Add(CategoryRow("M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 M12 11 V17 M12 7 V7.3",
                 "关于 QuickDict","版本信息、使用技巧与开源致谢",ShowAbout));
             home=page;
@@ -97,9 +102,27 @@ namespace QuickDict {
             if(visible) ShowAppearance();
             else if(scroll.Content==shortcutPage) {EndRecording();ShowShortcuts();}
         }
-        void ShowLookup() {
-            var page=new StackPanel {Margin=new Thickness(24,16,24,6)};
-            page.Children.Add(PageHeader("查词",ShowHome));
+        void ShowLookup(){ShowLanguage(0);}
+        void ShowTranslationSettings(){ShowLanguage(1);}
+        void ShowLanguage(int selected) {
+            var page=translationSettingsPage=new StackPanel {Margin=new Thickness(24,16,24,6)};
+            page.Children.Add(PageHeader("查词、翻译与朗读",ShowHome));
+            var body=new StackPanel();
+            Action<int> select=index=>{
+                languageTab=index;body.Children.Clear();
+                if(index==0)BuildLookup(body);
+                else if(index==1)BuildTranslation(body);
+                else BuildVoice(body);
+                UI.Animate(body,OpacityProperty,.45,1,150);
+            };
+            var tabs=Segments(new[]{"查词","翻译","朗读"},selected,select,false);
+            tabs.Margin=new Thickness(0,8,0,0);
+            page.Children.Add(tabs);
+            page.Children.Add(body);
+            select(selected);
+            SwitchPage(page);
+        }
+        void BuildLookup(StackPanel page) {
             page.Children.Add(Label("查词辅助"));
             var panel=new StackPanel();
             panel.Children.Add(LookupOption("拼写纠错",()=>prefs.Spelling,delegate {prefs.Spelling=!prefs.Spelling;Save();},
@@ -110,11 +133,10 @@ namespace QuickDict {
             panel.Children.Add(Divider());
             panel.Children.Add(LookupOption("划词翻译",()=>prefs.SelectionLookup,
                 delegate {prefs.SelectionLookup=!prefs.SelectionLookup;resized();Save();},
-                "选中文字后轻点悬浮按钮或按快捷键，原文会填入并全选。按回车或点放大镜才查询。"));
+                "选中文字后点悬浮按钮或按快捷键，只填入并全选。"));
             page.Children.Add(Card(panel));
             page.Children.Add(Label("直接翻译"));
             page.Children.Add(DirectTranslationCard(Save));
-            SwitchPage(page);
         }
         Border DirectTranslationCard(Action save) {
             var timing=new StackPanel();
@@ -165,10 +187,6 @@ namespace QuickDict {
             panel.Children.Add(row);panel.Children.Add(LookupHint(help));
             return panel;
         }
-        void ShowVoice() {
-            if(voicePage==null) voicePage=BuildVoice();
-            SwitchPage(voicePage);
-        }
         void ShowStartup() {
             EndRecording();
             startupPage=BuildStartup();
@@ -198,7 +216,7 @@ namespace QuickDict {
             UI.Add(head,UI.ActionIcon(UI.Close,Dismiss,"关闭设置",20),2);
             return head;
         }
-        static Button CategoryRow(string icon,string title,string detail,Action click,bool card=false) {
+        internal static Button CategoryRow(string icon,string title,string detail,Action click,bool card=false,bool calm=false) {
             var grid=UI.Columns(50,-1,16);
             grid.Margin=new Thickness(16,0,16,0);
             var box=UI.Box(card?UI.Base:UI.Paper,11,UI.Icon(icon,19,UI.Ink));
@@ -212,7 +230,7 @@ namespace QuickDict {
             var chevron=UI.Icon("M9 5 L16 12 L9 19",16,UI.Muted);
             chevron.VerticalAlignment=VerticalAlignment.Center;
             UI.Add(grid,chevron,2);
-            if(card) return UI.Button(grid,click,title,72,UI.Paper,15,true);
+            if(card) return UI.Button(grid,click,title,72,UI.Paper,15,true,calm);
             var button=UI.Button(grid,click,title=="关于 QuickDict"?title:title+"设置",64);
             button.Margin=new Thickness(0,3,0,3);
             return button;
@@ -257,21 +275,18 @@ namespace QuickDict {
             panel.Children.Add(size);
             return Card(panel);
         }
-        StackPanel BuildVoice() {
-            var page=new StackPanel {Margin=new Thickness(24,16,24,12)};
-            page.Children.Add(PageHeader("朗读",ShowHome));
-            page.Children.Add(Label("语音"));
+        void BuildVoice(StackPanel page) {
+            page.Children.Add(Label("朗读方式"));
             var sound=new StackPanel();
-            sound.Children.Add(OptionRow("语音",Segments(new [] {"Windows 离线","Edge 晓晓"},prefs.Online?1:0,
-                delegate(int i){prefs.Online=i==1;Hint();Save();},false)));
-            sound.Children.Add(Divider());
+            sound.Children.Add(Segments(new [] {"Windows 离线","Edge 语音"},prefs.Online && Packs.Voice?1:0,
+                delegate(int i){prefs.Online=i==1;Hint();Save();},false,Packs.Voice?-1:1));
+            voiceHint=UI.Text("",12,UI.Muted);voiceHint.TextWrapping=TextWrapping.Wrap;
             Hint(); voiceHint.Margin=new Thickness(0,10,0,1);
             sound.Children.Add(voiceHint);
             var note=UI.Text("仅英文词条、英文原文和英文译文支持朗读，中文不提供发音。",12,UI.Muted);
             note.TextWrapping=TextWrapping.Wrap; note.Margin=new Thickness(0,8,0,1);
             sound.Children.Add(note);
             page.Children.Add(Card(sound));
-            return page;
         }
         StackPanel BuildStartup() {
             var page=new StackPanel {Margin=new Thickness(24,16,24,12)};
@@ -292,9 +307,13 @@ namespace QuickDict {
             general.Children.Add(pin);
             page.Children.Add(Label("运行与显示"));
             page.Children.Add(Card(general));
-            page.Children.Add(Label("软件更新"));
+            page.Children.Add(Label("系统"));
             page.Children.Add(CategoryRow("M12 3 V15 M7 10 L12 15 L17 10 M4 15 V20 H20 V15",
                 "软件更新","检查新版本与管理自动更新",ShowUpdates,true));
+            var components=CategoryRow("M3 7 L12 2 L21 7 V17 L12 22 L3 17 Z M3 7 L12 12 L21 7 M12 12 V22",
+                "组件管理","下载、导入与管理本地组件",ShowComponents,true);
+            components.Margin=new Thickness(0,10,0,0);
+            page.Children.Add(components);
             page.Children.Add(Label("快捷键"));
             var shortcut=CategoryRow("M2 5 H22 V19 H2 Z M6 9 h1 M11 9 h1 M16 9 h1 M7 15 H17",
                 "快捷键设置","组合键与查词窗口弹出位置",ShowShortcuts,true);
@@ -308,16 +327,16 @@ namespace QuickDict {
             UI.Animate(this,OpacityProperty,Opacity,0,135,Close);
         }
         void Save() {if (!prefs.Save()) feedback.Text="设置保存失败，请检查权限";}
-        void Hint() {voiceHint.Text=prefs.Online?"点击英文词条喇叭时，会将朗读内容发送给微软在线合成。":"使用本机已安装的英文语音，无需联网。";}
-        static TextBlock Label(string text) {
+        void Hint() {voiceHint.Text=!Packs.Voice?"安装在线语音组件后可使用 Edge 语音。":prefs.Online?"点击英文词条喇叭时，会将朗读内容发送给微软在线合成。":"使用本机已安装的英文语音，无需联网。";}
+        internal static TextBlock Label(string text) {
             var label=UI.Text(text,14,UI.Muted,true);
             label.Margin=new Thickness(4,16,0,8);
             return label;
         }
-        static Border Card(UIElement child) {
+        internal static Border Card(UIElement child) {
             var box=UI.Box(UI.Paper,18,child,true);box.Padding=new Thickness(16,12,16,12);return box;
         }
-        static Border Divider() {
+        internal static Border Divider() {
             return new Border {Height=1,Background=UI.Line,Margin=new Thickness(0,9,0,9)};
         }
         static Grid OptionRow(string text,UIElement control) {
@@ -347,9 +366,10 @@ namespace QuickDict {
         }
         static Border Segments(string[] names,int selected,Action<int> change,bool themes,int disabled=-1) {
             var grid=new Grid();
-            var highlight=UI.Box(UI.Paper,10,null,true);
+            var highlight=UI.Box(UI.TabFace,10);
             var move=new TranslateTransform();highlight.RenderTransform=move;
             grid.Children.Add(highlight);Grid.SetColumn(highlight,selected);
+            if(disabled==-2) highlight.Visibility=Visibility.Hidden;
             var labels=new TextBlock[names.Length];
             for(int j=0;j<names.Length;j++) {
                 int index=j;
@@ -367,12 +387,11 @@ namespace QuickDict {
                     Grid.SetColumn(highlight,index);
                     UI.Animate(move,TranslateTransform.XProperty,dx,0,200);
                     change(index);
-                },names[j],themes?76:40);
-                if(j==disabled) {button.IsEnabled=false;button.Opacity=.42;button.Cursor=Cursors.Arrow;}
-                button.MouseEnter+=delegate {button.Background=Brushes.Transparent;};
+                },names[j],themes?76:40,calm:true);
+                if(j==disabled || disabled==-2) {button.IsEnabled=false;button.Opacity=.42;button.Cursor=Cursors.Arrow;}
                 UI.Add(grid,button,j);
             }
-            var box=UI.Box(UI.Base,13,grid);box.Padding=new Thickness(3);return box;
+            var box=UI.Box(UI.TabTrack,13,grid);box.Padding=new Thickness(3);return box;
         }
         Grid RangeRow(string label,int min,int max,int step,Func<int> get,Action<int> set,Func<int,string> format) {
             var line=UI.Columns(76,-1,64);
@@ -423,7 +442,7 @@ namespace QuickDict {
             draw(false);
             return line;
         }
-        static Button Toggle(string label,Func<bool> enabled,Action toggle) {
+        internal static Button Toggle(string label,Func<bool> enabled,Action toggle) {
             var switchRail=UI.Box(UI.Base,16);
             var thumb=UI.Box(UI.Ink,12);
             switchRail.Width=52;switchRail.Height=30;
@@ -440,7 +459,7 @@ namespace QuickDict {
             var b=UI.Button(switchRail,delegate {
                 toggle();
                 update();
-            },label,40);
+            },label,40,calm:true);
             b.Width=58;
             return b;
         }

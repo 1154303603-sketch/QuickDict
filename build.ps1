@@ -31,7 +31,7 @@ if ((Test-Path $runtime) -and (Test-Path bin\voice\python.exe)) {
     if ((Get-FileHash $runtime).Hash -ne 'A4C2229BDC2A2A630ACDC095B4D86008E5C3E3BC7773174354F3DA4F5BEB9CDE') {throw 'Unexpected VC runtime'}
     Copy-Item $runtime bin\voice\msvcp140.dll -Force
 }
-$flags = @('/nologo','/optimize+','/platform:x64','/codepage:65001',"/lib:$net\WPF",'/r:WindowsBase.dll,UIAutomationClient.dll,UIAutomationTypes.dll,PresentationCore.dll,PresentationFramework.dll,System.Xaml.dll,System.Speech.dll,System.Security.dll,System.Net.Http.dll,System.Web.Extensions.dll,System.Windows.Forms.dll,System.Drawing.dll')
+$flags = @('/nologo','/optimize+','/platform:x64','/codepage:65001',"/lib:$net\WPF",'/r:WindowsBase.dll,UIAutomationClient.dll,UIAutomationTypes.dll,PresentationCore.dll,PresentationFramework.dll,System.Xaml.dll,System.Speech.dll,System.Security.dll,System.Net.Http.dll,System.Web.Extensions.dll,System.Windows.Forms.dll,System.Drawing.dll,System.IO.Compression.dll,Microsoft.CSharp.dll')
 $flags += @("/lib:$env:WINDIR\System32\WinMetadata",'/r:Windows.Data.winmd,Windows.UI.winmd,System.Runtime.InteropServices.WindowsRuntime.dll,Windows.Foundation.winmd,Windows.Graphics.winmd,Windows.System.winmd,System.Runtime.WindowsRuntime.dll,System.Numerics.Vectors.dll,System.Runtime.dll,System.Numerics.dll')
 & "$net\csc.exe" @flags /target:winexe /win32icon:assets\QuickDict.ico /win32manifest:app.manifest /out:bin\QuickDict.exe src\*.cs
 if ($LASTEXITCODE) {throw "Compilation failed"}

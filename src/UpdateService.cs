@@ -24,7 +24,25 @@ namespace QuickDict {
         internal Action<string> Notify=delegate{};
         readonly Func<bool> save;
         readonly Func<HttpClient> client;
-        internal Func<bool> Idle=()=>false;
+        internal Func<bool> Idle=()=>false,InstallBlocked=()=>false,CanRestart=()=>false;
+        System.Threading.CancellationTokenSource download;
+        internal object Transfer {get{return download;}}
+        internal bool Cancelling {get{return download!=null && download.IsCancellationRequested;}}
+        internal void CancelDownload(){
+            if(!Downloading || download==null || Cancelling)return;
+            download.Cancel();Status="正在取消下载…";Changed();
+        }
+        internal void InstallNow(){
+            if(!Ready || Busy)return;
+            if(InstallBlocked()){Status="等待组件任务完成";Changed();return;}
+            if(!CanRestart()){Status="请先收起查词与翻译窗口";Changed();return;}
+            LaunchInstaller();
+        }
+        void LaunchInstaller(){
+            if(!Ready || Busy || InstallBlocked())return;
+            try {UpdateInstall.Start(staged,Next);timer.Stop();Shutdown();}
+            catch(Exception ex) {Fail(ex);}
+        }
         internal Action Shutdown=delegate{};
         internal string Status="尚未检查更新",Notes="",Next="",ProgressText="";
         internal bool Busy,Downloading;
@@ -33,7 +51,7 @@ namespace QuickDict {
         internal bool Ready {get{return staged!=null;}}
         string staged;
         bool manual;
-        internal bool WillInstall {get{return manual || prefs.AutoUpdate;}}
+        internal bool WillInstall {get{return manual || (!offline && prefs.AutoUpdate);}}
         DateTime due=DateTime.UtcNow.AddSeconds(30);
         internal UpdateService(Preferences p,Func<bool> persist=null,Func<HttpClient> createClient=null) {
             prefs=p;
@@ -55,18 +73,15 @@ namespace QuickDict {
             timer.Tick+=delegate {
                 if(Busy) return;
                 if(Ready) {
-                    if(WillInstall && Idle()) {
-                        try {UpdateInstall.Start(staged,Next);timer.Stop();Shutdown();}
-                        catch(Exception ex) {Fail(ex);}
-                    }
+                    if(WillInstall && Idle()) LaunchInstaller();
                 } else if(due<=DateTime.UtcNow) Check(false);
             };
             timer.Start();
         }
-        internal void Stop(){timer.Stop();}
+        internal void Stop(){timer.Stop();if(download!=null)download.Cancel();}
         internal void Toggle() {
             if(!save()) {Status="自动更新设置保存失败";prefs.AutoUpdate=!prefs.AutoUpdate;}
-            else if(Ready) Status=WillInstall?"下载完成，等待空闲后安装":"下载完成，等待手动安装";
+            else if(Ready && !offline) Status=WillInstall?"下载完成，等待空闲后安装":"下载完成，等待手动安装";
             else if(prefs.AutoUpdate && !Ready && !Busy) Check(false);
             Changed();
         }
@@ -145,6 +160,36 @@ namespace QuickDict {
             if(String.IsNullOrEmpty(tag) || tag[0]!='v') throw new InvalidDataException("版本标签格式错误");
             return ReleaseNumber.IsUpgrade(tag.Substring(1),Release.Version);
         }
+        HttpClient checking;
+        string pendingImport;
+        internal bool CanImport {get{return !Ready && (!Busy || (checking!=null && !Downloading));}}
+        internal async void Import(string file) {
+            if(!CanImport)return;
+            if(Busy){pendingImport=file;checking.Dispose();return;}
+            Busy=true;Next=Notes=ProgressText="";Status="验证离线包…";Changed();
+            string temp=null;
+            try {
+                string id=Guid.NewGuid().ToString("N");
+                await Task.Run(()=>{
+                    using(var input=File.OpenRead(file))
+                    using(var zip=new System.IO.Compression.ZipArchive(input,System.IO.Compression.ZipArchiveMode.Read)) {
+                        var b=Bundle.Read(zip,"base");
+                        if(!ReleaseNumber.IsUpgrade(b.Index.version,Release.Version))throw new InvalidDataException("请选择比当前版本更新的便携包");
+                        temp=UpdateInstall.Stage(id);Directory.CreateDirectory(temp);
+                        var diff=b.Extract(zip,temp,UpdateInstall.Root,System.Threading.CancellationToken.None,x=>{});
+                        if(!diff.Any(f=>f.path=="QuickDict.exe"))throw new InvalidDataException("主程序未更新");
+                        File.WriteAllBytes(Path.Combine(temp,"manifest.json"),b.Data);
+                        File.WriteAllBytes(Path.Combine(temp,"manifest.sig"),b.Signature);
+                        File.WriteAllText(Path.Combine(temp,"offline"),"base");
+                        Next=b.Index.version;
+                    }
+                });
+                staged=id;temp=null;manual=false;offline=true;
+                Status="已验证离线包 "+Next+"，请确认安装";
+            }catch(Exception ex){Fail(ex);}
+            finally{Bundle.Clean(temp);Busy=false;Changed();}
+        }
+        bool offline;
         internal async void Check(bool install) {
             if(Busy) return;
             if(Ready) {manual=true;Status="等待空闲后安装";Changed();return;}
@@ -154,6 +199,7 @@ namespace QuickDict {
             string temp=null;
             try {
                 using(var http=client()) {
+                    checking=http;
                     http.Timeout=TimeSpan.FromSeconds(45);
                     http.MaxResponseContentBufferSize=2097152;
                     http.DefaultRequestHeaders.UserAgent.ParseAdd("QuickDict/"+Release.Version);
@@ -170,12 +216,14 @@ namespace QuickDict {
                     Next=version;Notes=latest.body??"";
                     Bytes=changes.Count>24?m.length:changes.Sum(f=>f.packed);
                     Status="发现新版本 "+version;
-                    if(!ShouldDownload(version)) return;
+                    if(pendingImport!=null || !ShouldDownload(version)) return;
                     string id=Guid.NewGuid().ToString("N");
                     temp=UpdateInstall.Stage(id);
                     Directory.CreateDirectory(temp);
                     File.WriteAllBytes(Path.Combine(temp,"manifest.json"),data);
                     File.WriteAllBytes(Path.Combine(temp,"manifest.sig"),sig);
+                    download=new System.Threading.CancellationTokenSource();
+                    var token=download.Token;
                     Downloading=true;Status="正在下载 "+version;Changed();
                     var watch=Stopwatch.StartNew();
                     var ui=Dispatcher.CurrentDispatcher;
@@ -189,14 +237,25 @@ namespace QuickDict {
                             ProgressText=Percent.ToString("0")+"%   "+Size(done)+" / "+Size(total)+"   "+speed+"/s";
                             Changed();
                         }));
-                    }));
+                    },token));
+                    token.ThrowIfCancellationRequested();
                     staged=id;temp=null;
                     Status=WillInstall?"下载完成，等待空闲后安装":"下载完成，等待手动安装";
                 }
-            } catch(Exception ex) {Fail(ex);}
+            } catch(Exception ex) {
+                if(Cancelling){
+                    Status="已取消下载";ProgressText="";Percent=0;manual=false;
+                }else Fail(ex);
+            }
             finally {
+                if(download!=null){download.Dispose();download=null;}
                 if(temp!=null) try {Directory.Delete(temp,true);} catch(IOException){} catch(UnauthorizedAccessException){}
+                checking=null;
                 Downloading=Busy=false;Changed();
+                if(pendingImport!=null) {
+                    string path=pendingImport;pendingImport=null;
+                    Import(path);
+                }
             }
         }
         internal static string Size(long n) {

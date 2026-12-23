@@ -113,7 +113,8 @@ namespace QuickDict {
     sealed class AiFailure : Exception {
         public AiFailure(string message):base(message) {}
     }
-    sealed class AiClient {
+    sealed class AiClient : IDisposable {
+        public void Dispose(){http.Dispose();}
         readonly HttpClient http;
         static AiClient() {
             // .NET Framework defaults to SSL3/TLS1 on this system; modern
@@ -288,7 +289,7 @@ namespace QuickDict {
             if(!prefs.AiEnabled || !live || aiJob!=null || text!=input.Text.Trim() || text!=armedText || !expanded) return;
             if(!prefs.Ai.Ready) {
                 if(offlineText==null) armedText=null;
-                Status("请在「AI 功能 → AI 设置」中配置模型");return;
+                Status("请在「查词、翻译与朗读 → 翻译 → AI 翻译」中配置模型");return;
             }
             int id=++generation;
             bool chinese=Sentence.Language(text)=="en_zh";
@@ -305,6 +306,7 @@ namespace QuickDict {
                 AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate});
             using(var job=new CancellationTokenSource()) {
                 aiJob=job;
+                if(!showingAi && offlineText==null) ShowTranslation(Message("AI 翻译中…"));
                 speaker.Stop();
                 Status("AI 翻译中…");
                 messageTimer.Stop();
@@ -320,7 +322,7 @@ namespace QuickDict {
                     aiTypeTimer.Start();
                 } catch(Exception ex) {
                     if(id==generation && !job.IsCancellationRequested && expanded && !closed) {
-                        if(!showingAi && offlineText==null) armedText=null;
+                        if(!showingAi && offlineText==null) {armedText=null;ShowTranslation(ManualActions());}
                         Status(ex is AiFailure?ex.Message:ex is OperationCanceledException?"AI 翻译超时":"AI 翻译失败，请检查连接及配置");
                     }
                 } finally {

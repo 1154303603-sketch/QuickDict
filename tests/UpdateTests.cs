@@ -52,6 +52,14 @@ namespace QuickDict {
             stage.Background=Brushes.White;
             Tests.Render(stage,Width,Height,"white-orb");
             stage.Background=null;
+            flatBackdrop=true;
+            capsule.UpdateLayout();
+            Tests.Check(capsule.IsArrangeValid,"orb laid out");
+            RefreshScene();
+            Tests.Check(!capsule.IsArrangeValid,"flat scene also invalidates the outline");
+            Tests.Render(stage,Width,Height,"refreshed-orb");
+            Tests.Check(capsule.IsArrangeValid,"stationary orb repainted");
+            flatBackdrop=false;
             var point=center;
             foreach(int percent in new[]{80,115,150,100}) {
                 prefs.LookupZoom=percent;ApplyPreferences();

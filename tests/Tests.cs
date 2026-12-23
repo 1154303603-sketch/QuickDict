@@ -428,6 +428,9 @@ class Tests {
     static int Main(string[] args) {
         try {
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            if(args.Length>0 && args[0]=="tasks") {
+                UI.Theme(1);new Settings(new Preferences(),delegate{},delegate{}).CheckTasks();return 0;
+            }
             if(args.Length>0 && args[0]=="package") {
                 UI.Theme(1);
                 PackageTests.Run();
@@ -463,6 +466,7 @@ class Tests {
                 new Floating(new Preferences()).CheckDock();
                 return 0;
             }
+            if(args.Length>0 && args[0]=="outline") {OutlineTests.Run();return 0;}
             if(args.Length>0 && args[0]=="rim") {
                 UI.Theme(1);
                 for(int size=40;size<=80;size+=2)

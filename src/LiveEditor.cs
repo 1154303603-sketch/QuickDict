@@ -206,7 +206,9 @@ namespace QuickDict {
                 Morph(true);
             }
             idleModel.Stop();
-            TranslateSentence(text,Sentence.Language(text));
+            if(prefs.AiEnabled && (prefs.PreferAi || !Packs.Local)) {
+                armedText=text;queuedAi=false;RequestAi(text);
+            } else TranslateSentence(text,Sentence.Language(text));
         }
         void ShowTranslation(UIElement content) {
             if(!live) return;

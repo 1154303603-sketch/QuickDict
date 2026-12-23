@@ -22,7 +22,7 @@ namespace QuickDict {
             Tests.Pump(190);
             Tests.Render((Border)Content,Width,Height,"ai-general");
             ShowAppearance(); Tests.Pump(180); Tests.Render((Border)Content,Width,Height,"settings-appearance");
-            ShowVoice(); Tests.Pump(180); Tests.Render((Border)Content,Width,Height,"settings-voice");
+            ShowLanguage(2); Tests.Pump(360); Tests.Render((Border)Content,Width,Height,"settings-voice");
             ShowStartup(); Tests.Pump(180); Tests.Render((Border)Content,Width,Height,"settings-startup");
             ShowHome(); Tests.Pump(180);
             Close();
@@ -111,7 +111,7 @@ namespace QuickDict {
             TestKey(Key.Enter);SelectTranslation(true,true);RequestAi(input.Text);
             Tests.Pump(180);
             Tests.Check(mock.Calls==0 && !queuedAi && !HasAction((StackPanel)output.Content,"AI"),"AI disabled with provider configured");
-            prefs.UseAi=prefs.AiTranslation=true;ApplyPreferences();
+            prefs.AiTranslation=true;ApplyPreferences();
             CheckCaption(true,"离线");
             TestKey(Key.Enter);TestKey(Key.Enter);
             for(int i=0;i<100 && !showingAi;i++) Tests.Pump(10);
@@ -212,13 +212,17 @@ namespace QuickDict {
             Tests.Check(mock.Calls==last && aiStreamBody.Text=="测试译文","bad retry does not poison cache");
             SelectTranslation(true,true);
             Tests.Check(aiJob!=null,"AI retry active before disabling");
-            prefs.UseAi=false;ApplyPreferences();Tests.Pump(270);
-            Tests.Check(!prefs.AiEnabled && prefs.AiTranslation,"master disables AI and retains translation switch");
+            prefs.AiTranslation=false;ApplyPreferences();Tests.Pump(270);
+            Tests.Check(!prefs.AiEnabled && !prefs.AiTranslation,"translation switch disables AI");
             Tests.Check(!showingAi && aiJob==null && !queuedAi && !HasAction((UIElement)output.Content,"AI") &&
                 !HasAction((UIElement)output.Content,"本地"),"disabled AI cancels retry, hides selectors");
             int stopped=mock.Calls;
             TestKey(Key.Enter);TestKey(Key.Enter);Tests.Pump(200);
             Tests.Check(mock.Calls==stopped && !showingAi,"no AI after disabling");
+            prefs.AiTranslation=true;prefs.PreferAi=true;ApplyPreferences();
+            mock.Answer=MockAi.Envelope("直接翻译");input.Text="This is a different sentence.";Tests.Pump(120);
+            TestKey(Key.Enter);Tests.Pump(470);
+            Tests.Check(showingAi && mock.Calls==stopped+1 && offlineText==null,"AI preferred without a local request");
             Fold();Tests.Pump(400);
             Tests.Check(!IsVisible && aiJob==null,"hidden and clean");
             Cleanup();Close();
