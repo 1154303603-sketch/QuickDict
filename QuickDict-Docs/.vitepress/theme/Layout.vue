@@ -27,7 +27,7 @@ onMounted(() => {
     </template>
     <template #layout-bottom>
       <footer v-if="frontmatter.layout === 'home'">
-        QuickDict {{ release.version }} · Windows 10 / 11 x64 · <a href="https://hyperos.mi.com/font/">MiSans 字体</a>
+        QuickDict {{ release.version }} · Windows 10 / 11 x64
       </footer>
     </template>
   </DefaultTheme.Layout>
