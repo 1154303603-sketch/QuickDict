@@ -19,6 +19,9 @@ class IconBuilder {
                     g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                     g.ScaleTransform(size / 100f, size / 100f);
                     g.FillEllipse(new SolidBrush(Color.FromArgb(27,27,29)), 0,0,100,100);
+                    // Scale only the lens around the badge center.
+                    g.TranslateTransform(10f, 10f);
+                    g.ScaleTransform(0.8f, 0.8f);
                     pen.StartCap = pen.EndCap = LineCap.Round;
                     g.DrawEllipse(pen, 23,22,46,46);
                     g.DrawLine(pen,62,62,77,77);
