@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuickDict · Windows 离线查词与翻译</title>
+<meta name="description" content="按 Alt + P，在当前窗口查词。QuickDict 内置约 77 万条词目，支持中文反查、英文朗读、离线翻译和可选 AI 翻译。">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8faff;color:#102346;font:16px/1.7 "Segoe UI","Microsoft YaHei",sans-serif}
+main,header,footer{width:min(1160px,90%);margin:auto}
+header,nav,a,.brand,footer,.actions,.bar,.tabs,summary{display:flex;align-items:center}
+header,footer,summary{justify-content:space-between}
+header{height:88px}
+a{color:inherit;text-decoration:none;gap:8px}
+nav{gap:32px;font-size:15px;font-weight:500}
+a:hover{color:#135be3}
+.brand{font:bold 24px Arial;letter-spacing:-1px;gap:10px}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+.logo{background:linear-gradient(140deg,#5acaff,#2469fc 55%,#394ada);border-radius:12px;width:37px;height:37px;padding:6px;color:white;stroke-width:2.7;box-shadow:0 4px 10px #144acd22}
+.hero{display:grid;grid-template-columns:46% 54%;align-items:center;padding:42px 0 66px}
+h1{font-size:clamp(41px,4.65vw,64px);line-height:1.23;letter-spacing:-.055em;margin:18px 0 22px}
+em{font-style:normal;color:#225fea}
+.version{font-weight:600;color:#245dc6;letter-spacing:.02em;font-size:14px}
+p{color:#536582;margin:0}
+.lead{font-size:18px;max-width:405px;line-height:1.9;margin-right:24px}
+kbd{font:600 .86em "Segoe UI",sans-serif;white-space:nowrap;color:#294368;background:white;border:1px solid #d6dfed;border-bottom-width:3px;border-radius:6px;padding:1px 6px}
+.actions{gap:23px;margin:31px 0 13px;font-size:15px;font-weight:600}
+.download{background:#185bec;color:white;padding:14px 23px;border-radius:14px;box-shadow:0 8px 22px #2464ed30;font-size:17px;gap:11px}
+.download:hover{background:#1149c7;color:white}
+small{font-size:13px;color:#61718a}
+.scene{height:486px;border-radius:36px;position:relative;isolation:isolate;display:grid;place-items:center;overflow:hidden;background:linear-gradient(#6cb6fa,#ceefff 43%,#ffebcd 61%,#6a9eda)}
+canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.demo{width:min(79%,440px);margin-bottom:15px}
+.bar,.result,.tabs{border:1px solid #ffffffdc;background:#fffffff0;backdrop-filter:blur(16px);box-shadow:0 14px 40px #16397424,0 2px 6px #114a8610}
+.bar{height:60px;border-radius:36px;padding:0 20px;gap:14px;font-size:19px}
+.bar svg{color:#2765e9;width:24px;height:24px}
+.bar span{flex:1}
+.result{margin-top:9px;border-radius:24px;padding:20px 26px;min-height:164px;background:#ffffffdf}
+.result strong{font-size:29px;letter-spacing:-.03em}
+.result p{font-size:15px;margin-bottom:10px}
+.result b{color:#245cc7;margin-right:12px}
+.tabs{position:absolute;bottom:26px;border-radius:30px;padding:4px;background:#102e627a;border-color:#ffffff40}
+button{cursor:pointer;font-weight:500;font-family:inherit;font-size:14px;color:white;border:none;background:transparent;padding:10px 18px;border-radius:30px}
+button:hover{background:#ffffff25}
+button[aria-pressed=true]{background:white;color:#114db8}
+#features{display:grid;grid-template-columns:repeat(3,1fr);gap:5%;padding:46px 0 54px;border-block:1px solid #dce4f1}
+article svg{width:31px;height:31px;color:#2164e9;stroke-width:1.65}
+article:nth-child(2) svg{color:#7355d8}
+article:last-child svg{color:#008983}
+h2{font-size:22px;margin:12px 0 8px}
+article p,details p{line-height:1.9}
+#start{max-width:800px;margin:70px auto}
+#start h2{font-size:30px;margin-bottom:20px}
+details{border-bottom:1px solid #dce4f1;padding:18px 0}
+summary{cursor:pointer;font-weight:600;list-style:none}
+summary::after{content:'+';color:#2060e4;font-size:22px}
+details[open] summary::after{content:'−'}
+details p{padding:12px 24px 4px 0}
+footer{border-top:1px solid #dce4f1;padding:26px 0;color:#566986;font-size:14px}
+@media(max-width:920px){
+.hero{grid-template-columns:1fr;gap:36px;text-align:center;padding:26px 0 42px}
+.actions{justify-content:center}.lead{margin:auto;font-size:16px}.scene{height:420px}
+.demo{text-align:left}#features{gap:24px}article p{font-size:15px}
+}
+@media(max-width:660px){
+header{height:70px}.brand{font-size:21px}nav{gap:16px;font-size:14px}nav a:first-child{display:none}
+h1{font-size:clamp(34px,9.8vw,46px)}.lead{max-width:330px}.actions{gap:16px;margin-top:24px}
+.download{padding:13px 16px;font-size:15px}.scene{height:365px;border-radius:25px}
+.demo{width:89%}.bar{height:49px;font-size:16px}.result{padding:16px 20px;min-height:147px;font-size:15px}
+.result strong{font-size:24px}.tabs{bottom:17px}button{padding:10px 12px;font-size:13px}
+#features{grid-template-columns:1fr;padding:32px 0;gap:28px}article{padding-left:46px}article svg{float:left;margin-left:-46px}h2{margin:0 0 5px;font-size:19px}#start{margin:40px auto}
+}
+</style>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true"><symbol id="lens" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol></svg>
+<header><a class="brand" href="./"><svg class="logo" aria-hidden="true"><use href="#lens"/></svg>QuickDict</a>
+<nav><a href="#features">主要功能</a><a href="#start">快速上手</a><a href="https://github.com/miyabizzz/QuickDict">GitHub ↗</a></nav></header>
+<main>
+<section class="hero">
+<div>
+<div class="version">QuickDict 1.7.6　·　Windows 版</div>
+<h1>随手查词，<br><em>不用切换窗口。</em></h1>
+<p class="lead">选中英文，按 <kbd>Alt</kbd> + <kbd>P</kbd> 再回车，就能在原文旁看释义。点一下悬浮按钮，触屏也能查。</p>
+<div class="actions"><a class="download" href="https://github.com/miyabizzz/QuickDict/releases/download/v1.7.6/QuickDict-1.7.6-Windows-x64.zip"><svg viewBox="0 0 20 20" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M1 1h8.4v8.4H1zM10.6 1H19v8.4h-8.4zM1 10.6h8.4V19H1zM10.6 10.6H19V19h-8.4z"/></svg>下载 Windows 版</a><a href="https://github.com/miyabizzz/QuickDict/releases">版本记录 ↗</a></div>
+<small>Windows 10 / 11 x64　·　便携 ZIP　·　46.7 MB</small>
+</div>
+<div class="scene" aria-label="功能示例">
+<canvas width="1260" height="980" aria-hidden="true"></canvas>
+<div class="demo" aria-live="polite">
+<div class="bar"><svg aria-hidden="true"><use href="#lens"/></svg><span id="query">horizon</span><kbd>↵</kbd></div>
+<div class="result"><strong>horizon</strong><p>/həˈraɪzən/</p><b>n.</b>地平线；眼界，视野</div></div>
+<div class="tabs" role="group" aria-label="切换演示"><button aria-pressed="true">英文查词</button><button aria-pressed="false">中文反查</button><button aria-pressed="false">整句翻译</button></div>
+</div>
+</section><section id="features" aria-label="主要功能">
+<article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>
+<h2>约 77 万词条，离线可查</h2><p>内置 ECDICT 词库。拼错字母有纠错提示，想不起英文时，也能输入中文反查。</p></article>
+<article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h13M8 2v3m4 0Q11 14 3 17M5 9q2 4 6 6m1 7 5-13 5 13m-8-4h6"/></svg>
+<h2>中英互译，本地或 AI</h2><p>安装离线组件后，断网也能翻译整句。配置 AI 服务后，按回车就能切换译文。</p></article>
+<article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
+<h2>轻点朗读，随听随查</h2><p>点一下喇叭，听单词或英文整句。默认使用 Windows 离线语音，也可选装 Edge 在线语音。</p></article>
+</section>
+<section id="start"><h2>快速上手</h2>
+<details><summary>下载后如何运行？</summary><p>把 ZIP 完整解压到独立文件夹，双击 QuickDict.exe。需要 64 位 Windows 10 或 11 和 .NET Framework 4.8。首次启动后，屏幕左下角会出现悬浮按钮。</p></details>
+<details><summary>如何在阅读时查词？</summary><p>在支持划词的应用中选中文字，轻点悬浮按钮或按 Alt + P，再按回车查看释义。也可以直接输入，用 Tab 切换候选词。按 Esc 收起查词栏。</p></details>
+<details><summary>怎样离线翻译整句？</summary><p>从系统托盘打开 QuickDict 设置，在「通用 → 组件管理」安装离线翻译组件。之后输入句子，按 Ctrl + Enter 直接翻译。AI 翻译默认关闭，使用时会把原文和提示词发送给你选择的服务商。</p></details>
+</section>
+</main>
+<footer><span>QuickDict · Windows</span><a href="https://github.com/miyabizzz/QuickDict/issues">反馈问题 ↗</a></footer>
+<script>
+const examples = [
+  ['horizon','horizon','/həˈraɪzən/','n.','地平线；眼界，视野'],
+  ['雨伞','umbrella','/ʌmˈbrelə/','n.','雨伞；保护伞'],
+  ['The sky is clearing.','天渐渐放晴了。','英译中','本地翻译','离线组件']
+];
+const buttons = document.querySelectorAll('button');
+const fields = document.querySelectorAll('#query,.result strong,.result p,.result b');
+buttons.forEach((button,i) => button.onclick = () => {
+  buttons.forEach(other => other.setAttribute('aria-pressed',String(other===button)));
+  fields.forEach((field,j) => field.textContent = examples[i][j]);
+  document.querySelector('.result').lastChild.textContent = examples[i][4];
+});
+
+// Paint a fixed alpine landscape once, without remote assets.
+const ctx = document.querySelector('canvas').getContext('2d');
+ctx.scale(2,2);
+let seed = 77;
+function rand(){seed = seed*16807%2147483647; return seed/2147483647}
+const glow = ctx.createRadialGradient(484,86,26,484,86,170);
+glow.addColorStop(0,'#fffde9');glow.addColorStop(.013,'#fff9d788');glow.addColorStop(1,'#ffeed100');
+ctx.fillStyle=glow;ctx.fillRect(0,0,630,490);
+function ridge(color,base,slope,phase,height){
+  ctx.fillStyle=color;
+  let noise=0;
+  for(let x=0;x<631;x++){
+    noise=noise*.93+rand()*3-1.5;
+    const y=base+slope*(x-315)+Math.sin(x/77+phase)*24+Math.cos(x/26+phase)*6+noise;
+    ctx.fillRect(x,y,1,490-y);
+    if(height && rand()<.24){
+      const h=height*(.2+rand()*.8);
+      for(let j=1;j<=h;j++){
+        const w=j*(.08+rand()*.14);
+        ctx.fillRect(x-w,y-h+j,2*w,2);
+      }
+    }
+  }
+}
+ridge('#b2d6ed',220,-.25,2,0);
+ridge('#92bfe6',232,.3,4,0);
+ridge('#6c9ed6',312,-.34,5,4);
+ridge('#5088c9',343,.27,1,9);
+ridge('#326bb0',404,-.24,4,21);
+ridge('#1b508d',437,.2,0,37);
+ridge('#103962',494,-.22,4,70);
+ctx.strokeStyle='#385f8f';ctx.lineWidth=1.6;
+for(const [x,y,s] of [[92,90,1],[131,67,.72],[160,82,.54]]){
+  ctx.beginPath();ctx.moveTo(x-11*s,y-4*s);ctx.quadraticCurveTo(x-4*s,y-5*s,x,y);
+  ctx.quadraticCurveTo(x+3*s,y-7*s,x+10*s,y-8*s);ctx.stroke();
+}
+</script>
+</body>
+</html>
