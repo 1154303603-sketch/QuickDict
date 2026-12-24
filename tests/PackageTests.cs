@@ -57,7 +57,7 @@ sealed class PackageTests : HttpMessageHandler {
             if(branch) branchReads++; else legacyReads++;
             if(branch && missingSignature && name=="manifest.sig")
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
-            byte[] content=File.ReadAllBytes(".cache/release-"+version+"/"+name);
+            byte[] content=File.ReadAllBytes("dist/"+name);
             if(branch && missingSignature) content[0]^=1;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(content)});
         }
@@ -108,7 +108,7 @@ sealed class PackageTests : HttpMessageHandler {
         service.Check(false);
         for(int i=0;i<200 && service.Busy;i++) Tests.Pump(10);
         Tests.Check(service.Status=="已是最新版本",service.Status);
-        string dir=".cache/release-"+QuickDict.Release.Version+"/";
+        string dir="dist/";
         var data=File.ReadAllBytes(dir+"manifest.json");
         var sig=File.ReadAllBytes(dir+"manifest.sig");
         var m=QuickDict.UpdatePackage.Parse(data,sig,QuickDict.Release.Version);
@@ -136,7 +136,7 @@ sealed class PackageTests : HttpMessageHandler {
         string file=Path.Combine(root,"QuickDict.exe");
         File.WriteAllText(file,"old");
         var changes=m.files.Where(f=>f.path=="QuickDict.exe" || f.path=="README.md").ToList();
-        var handler=new PackageTests {zip=Directory.GetFiles(dir,"*.zip").Single()};
+        var handler=new PackageTests {zip=Path.Combine(dir,"QuickDict-"+m.version+"-Windows-x64.zip")};
         using(var http=new HttpClient(handler)) {
             foreach(bool full in new[]{false,true}) {
                 handler.full=full;
@@ -149,6 +149,14 @@ sealed class PackageTests : HttpMessageHandler {
                     throw new Exception("expected simulated failure");
                 } catch(TimeoutException){}
                 Tests.Check(File.ReadAllText(file)=="old" && !File.Exists(Path.Combine(root,"README.md")),"rollback");
+                Directory.Delete(stage,true);
+            }
+            using(var cancel=new CancellationTokenSource()){
+                try{
+                    m.Fetch(http,changes,Path.Combine(stage,"new"),(n,total)=>cancel.Cancel(),cancel.Token);
+                    throw new Exception("ignored update cancellation");
+                }catch(OperationCanceledException) {Tests.Check(cancel.IsCancellationRequested,"explicit cancellation");}
+                Tests.Check(File.ReadAllText(file)=="old","cancel keeps running files");
                 Directory.Delete(stage,true);
             }
             handler.full=false;

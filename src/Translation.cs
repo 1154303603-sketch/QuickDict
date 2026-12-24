@@ -148,6 +148,12 @@ namespace QuickDict {
     }
 
     sealed partial class Floating {
+        internal void StopWorkers() {
+            if(fixedBar!=null)fixedBar.StopWorkers();
+            CancelTranslation();speaker.Stop();
+            if(translator!=null)translator.Release();
+            if(live) {ResetAi();output.Content=ManualActions();}
+        }
         LocalTranslator translator;
         CancellationTokenSource translating;
         void CancelTranslation() {
@@ -161,7 +167,7 @@ namespace QuickDict {
             if(text.Length==0) {input.Focus();return;}
             if(!live && selection>=0 && selection<choices.Count) {Detail(choices[selection]);return;}
             if(live && enter && translating==null && (offlineText==text || showingAi)) {
-                if(prefs.AiEnabled) SelectTranslation(!showingAi,false);
+                if(prefs.AiEnabled && Packs.Local) SelectTranslation(!showingAi,false);
                 return;
             }
             if(armedText==text) {
@@ -176,7 +182,7 @@ namespace QuickDict {
         }
         bool showingAi;
         void SelectTranslation(bool ai,bool retry) {
-            if(ai && !prefs.AiEnabled) return;
+            if(ai?!prefs.AiEnabled:!Packs.Local) return;
             firstSearch=null;
             string text=input.Text.Trim();
             if(composing || !expanded || !live || text.Length==0 || translating!=null) return;
@@ -209,6 +215,7 @@ namespace QuickDict {
                 var label=UI.Text(ai?"AI":"本地",14,selected==ai?UI.Ink:UI.Muted,selected==ai);
                 label.HorizontalAlignment=HorizontalAlignment.Center;
                 var b=UI.Button(label,()=>SelectTranslation(ai,false),label.Text,40);
+                if(!ai && !Packs.Local) {b.IsEnabled=false;b.Opacity=.38;}
                 b.MouseEnter+=delegate {b.Background=System.Windows.Media.Brushes.Transparent;};
                 UI.Add(grid,b,i);
             }
@@ -218,6 +225,11 @@ namespace QuickDict {
             return box;
         }
         UIElement ManualActions() {
+            if(!Packs.Local && !prefs.AiEnabled) {
+                var note=UI.Text("未安装离线翻译。请从托盘进入「通用 → 组件管理」安装，或在「查词、翻译与朗读 → 翻译」中配置模型。",15,UI.Muted);
+                note.TextWrapping=TextWrapping.Wrap;note.TextTrimming=TextTrimming.None;note.Margin=new Thickness(14,6,14,8);
+                return note;
+            }
             if(!prefs.AiEnabled) {
                 var local=UI.Columns(-1,80);
                 local.Margin=new Thickness(14,2,12,0);
@@ -234,6 +246,8 @@ namespace QuickDict {
             return line;
         }
         async void TranslateSentence(string text,string direction,bool retry=false) {
+            if(Packs.Busy){armedText=null;Status("组件正在维护");return;}
+            if(!Packs.Local) {armedText=null;queuedAi=false;ShowTranslation(ManualActions());return;}
             int id=++generation;
             speaker.Stop();Status("");
             choices.Clear();buttons.Clear();selection=-1;
@@ -253,7 +267,7 @@ namespace QuickDict {
                 } catch(Exception ex) {
                     if(!job.IsCancellationRequested && id==generation && expanded && !closed) {
                         armedText=null;queuedAi=false;
-                        string error=ex is FileNotFoundException?"缺少离线模型，请完整解压 QuickDict":
+                        string error=ex is FileNotFoundException?"请在组件管理中修复离线翻译":
                             ex is TimeoutException?"翻译超时，请尝试较短的句子":"离线翻译失败，请检查翻译组件";
                         if(retry && offlineText==text) Status(error);
                         else {showingAi=false;ShowTranslation(ManualActions());Status(error);}

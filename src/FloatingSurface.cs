@@ -16,7 +16,8 @@ namespace QuickDict {
         }
         // Keep the field flat. Confine the moving highlights to the bevel.
         readonly RotateTransform angle=new RotateTransform(0,.5,.5);
-        readonly Pen specular,underLight,glassEdge;
+        readonly Pen specular,underLight;
+        static readonly Pen ContrastEdge=new Pen(new SolidColorBrush(Color.FromArgb(77,9,11,15)),.88);
         readonly LinearGradientBrush reflection;
         readonly Pen reflectedEdge;
         readonly Brush sheen;
@@ -26,14 +27,13 @@ namespace QuickDict {
         double glass;
         bool darkTarget,splitTarget;
         public FloatingSurface() {
-            glassEdge=new Pen(Symbol,.8);
             reflection=Ramp(White(0,0),White(0,.5),White(0,1));
             reflectedEdge=new Pen(reflection,.92);
             sheen=Ramp(Ink(21,0),Ink(0,.17),White(0,.46),White(32,.88),White(88,1));
             underLight=new Pen(Ramp(Ink(28,0),Ink(8,.17),Ink(0,.35),
                 Ink(0,.61),Ink(9,.87),Ink(19,1)),1);
             specular=new Pen(Ramp(White(232,0),White(168,.07),White(84,.32),
-                White(48,.60),White(86,.87),White(161,1)),.90);
+                White(65,.60),White(86,.87),White(161,1)),.90);
             darkTarget=UI.Dark;
             SetValue(DarkGroundProperty,UI.Dark?1.0:0.0);
             Palette();
@@ -133,15 +133,22 @@ namespace QuickDict {
                 dc.PushOpacity(1-.8*DarkGround);
                 dc.DrawRoundedRectangle(null,underLight,inner,radius-.98,radius-.98);
                 dc.Pop();
-                inner.Inflate(.87,.87);
-                dc.DrawRoundedRectangle(null,specular,inner,radius-.11,radius-.11);
-                dc.Pop();
-                dc.PushOpacity(1-(.86+.08*DarkGround)*Glass);
-                dc.DrawRoundedRectangle(null,glassEdge,bounds,radius,radius);
+                inner.Inflate(.10,.10);
+                dc.DrawRoundedRectangle(null,specular,inner,radius-.88,radius-.88);
                 dc.Pop();
                 if(rim!=null && fade>0) {
                     dc.PushOpacity(fade*(1-.73*DarkGround));
                     dc.DrawRoundedRectangle(null,reflectedEdge,bounds,radius,radius);
+                    dc.Pop();
+                }
+                // A separate hairline remains visible when the reflection is
+                // absent or the icon is still fading to the new background.
+                dc.PushOpacity(Glass);
+                dc.DrawRoundedRectangle(null,ContrastEdge,bounds,radius,radius);
+                dc.Pop();
+                if(Glass<1) {
+                    dc.PushOpacity(1-Glass);
+                    dc.DrawRoundedRectangle(null,Edge,bounds,radius,radius);
                     dc.Pop();
                 }
             } else dc.DrawRoundedRectangle(UI.Paper,Edge,bounds,radius,radius);

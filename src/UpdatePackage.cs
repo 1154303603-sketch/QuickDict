@@ -20,6 +20,7 @@ namespace QuickDict {
         public string hash {get;set;}
     }
     sealed class UpdatePackage {
+        public string kind {get;set;}
         public string version {get;set;}
         public string hash {get;set;}
         public long length {get;set;}
@@ -38,7 +39,7 @@ namespace QuickDict {
                 (path=="QuickDict.exe" || path=="README.md" || path=="translate.py" || path=="speak.py" ||
                  Regex.IsMatch(path,@"^(assets|voice|translation)/"));
         }
-        internal static UpdatePackage Parse(byte[] data,byte[] signature,string wanted) {
+        internal static UpdatePackage Parse(byte[] data,byte[] signature,string wanted,string kind=null,bool receipt=false) {
             using(var rsa=new RSACryptoServiceProvider()) {
                 rsa.PersistKeyInCsp=false;
                 rsa.ImportCspBlob(Convert.FromBase64String(UpdateKey.Public));
@@ -46,13 +47,16 @@ namespace QuickDict {
             }
             var m=new JavaScriptSerializer().Deserialize<UpdatePackage>(Encoding.UTF8.GetString(data));
             var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if(m==null || (m.kind!=kind && !(receipt && kind=="base" && m.kind==null))) throw new InvalidDataException("包类型不匹配");
+            if(wanted==null) wanted=m.version;
             ReleaseNumber.Parse(wanted);
             if(m==null || m.version!=wanted || m.files==null || m.length<=0) throw new InvalidDataException("版本清单不匹配");
             foreach(var f in m.files)
                 if(!ValidPath(f.path) || !names.Add(f.path) || f.size<0 || f.start<0 ||
                     f.packed<=0 || f.start>m.length-f.packed || !Regex.IsMatch(f.hash,@"^[a-f0-9]{64}$"))
                     throw new InvalidDataException("无效的更新文件条目");
-            if(!names.Contains("QuickDict.exe")) throw new InvalidDataException("更新缺少主程序");
+            if(kind!=null && (m.files.Length==0 || m.files.Any(f=>!Packs.Owns(kind,f.path)))) throw new InvalidDataException("包内文件不属于此组件");
+            if((kind==null || kind=="base") && !names.Contains("QuickDict.exe")) throw new InvalidDataException("更新缺少主程序");
             return m;
         }
         internal List<UpdateFile> Changes(string root) {
@@ -81,24 +85,28 @@ namespace QuickDict {
             if(Digest(path)!=file.hash) throw new InvalidDataException("校验失败："+file.path);
         }
         // ZIP entries are independently deflated. Offsets and hashes come only from signed metadata.
-        internal void Fetch(HttpClient http,List<UpdateFile> changes,string stage,Action<long,long> report) {
+        internal void Fetch(HttpClient http,List<UpdateFile> changes,string stage,Action<long,long> report,System.Threading.CancellationToken ct=default(System.Threading.CancellationToken)) {
             bool full=changes.Count>24;
             long total=full?length:changes.Sum(f=>f.packed),done=0;
-            Action<int> tick=n=>{done+=n;report(done,total);};
+            Action<int> tick=n=>{ct.ThrowIfCancellationRequested();done+=n;report(done,total);ct.ThrowIfCancellationRequested();};
             foreach(var file in changes) {
+                ct.ThrowIfCancellationRequested();
                 using(var req=new HttpRequestMessage(HttpMethod.Get,URL)) {
                     if(!full) req.Headers.Range=new RangeHeaderValue(file.start,file.start+file.packed-1);
-                    using(var res=http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult()) {
+                    using(var res=http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct).GetAwaiter().GetResult()) {
                         res.EnsureSuccessStatusCode();
-                        using(var input=res.Content.ReadAsStreamAsync().GetAwaiter().GetResult()) {
+                        using(var input=res.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
+                        using(ct.Register(input.Dispose)) {
+                            ct.ThrowIfCancellationRequested();
                             if(input.CanTimeout) input.ReadTimeout=60000;
                             string tmp=Path.Combine(stage,"download.tmp");
                             if(res.StatusCode==HttpStatusCode.OK) {
                                 total=length;done=0;
                                 Copy(input,tmp,length,tick);
+                                ct.ThrowIfCancellationRequested();
                                 if(Digest(tmp)!=hash) throw new InvalidDataException("完整包校验失败");
                                 using(var zip=File.OpenRead(tmp))
-                                    foreach(var f in changes) {zip.Position=f.start;Extract(zip,f,stage);}
+                                    foreach(var f in changes) {ct.ThrowIfCancellationRequested();zip.Position=f.start;Extract(zip,f,stage);}
                                 File.Delete(tmp);return;
                             }
                             var r=res.Content.Headers.ContentRange;

@@ -9,7 +9,7 @@ namespace QuickDict {
         ScrollViewer scroll;
         readonly Grid pageHost=new Grid {ClipToBounds=true};
         ScrollViewer previousPage;
-        StackPanel aiFeaturesPage,aiModelPage,aiTranslationPage;
+        StackPanel translationSettingsPage,aiFeaturesPage,aiModelPage,aiTranslationPage;
         void ClearPrevious() {
             if(previousPage==null) return;
             previousPage.Content=null;
@@ -27,7 +27,8 @@ namespace QuickDict {
             scroll.ScrollToTop();
             scroll.Background=UI.Base;
             if(previous==null || pageHost.ActualWidth<=0) return;
-            bool back=panel==home || (panel==startupPage && (previous==shortcutPage || previous==updatePage)) ||
+            bool back=panel==home || (panel==startupPage && (previous==shortcutPage || previous==updatePage || previous==componentPage)) ||
+                (panel==translationSettingsPage && previous==aiFeaturesPage) ||
                 (panel==aiFeaturesPage && (previous==aiTranslationPage || previous==aiModelPage));
             double width=pageHost.ActualWidth;
             var outgoing=new ScrollViewer {Content=previous,Background=UI.Base,IsHitTestVisible=false,Focusable=false,FocusVisualStyle=null,
@@ -62,43 +63,28 @@ namespace QuickDict {
             UI.Add(row,UI.Box(UI.Base,9,value),1);
             return row;
         }
+        void BuildTranslation(StackPanel page) {
+            page.Children.Add(Label("默认翻译模式"));
+            var mode=new StackPanel();
+            bool local=Packs.Local,ai=prefs.AiEnabled;
+            mode.Children.Add(Segments(new[]{"本地","AI"},ai && (!local || prefs.PreferAi)?1:0,
+                i=>{prefs.PreferAi=i==1;Save();},false,local?(ai?-1:1):(ai?0:-2)));
+            if(!local) mode.Children.Add(LookupHint("离线翻译可在「通用 → 组件管理」中安装。"));
+            if(!ai) mode.Children.Add(LookupHint("启用 AI 翻译并配置模型后，可选择 AI。"));
+            page.Children.Add(Card(mode));
+            var link=CategoryRow(UI.Spark,"AI 翻译","启用翻译、配置模型与提示词",ShowAiFeatures,true);
+            link.Margin=new Thickness(0,16,0,0);
+            page.Children.Add(link);
+        }
         void ShowAiFeatures() {ShowAiFeatures(Save);}
         void ShowAiFeatures(Action save) {
             var page=aiFeaturesPage=new StackPanel {Margin=new Thickness(24,16,24,12)};
-            page.Children.Add(PageHeader("AI 功能",ShowHome));
+            var header=PageHeader("AI 翻译",ShowTranslationSettings);
+            header.Margin=new Thickness(0,0,0,14);
+            page.Children.Add(header);
             var group=new StackPanel();
-            var master=UI.Columns(-1,58);
-            UI.Add(master,UI.Text("使用 AI 功能"));
-            UI.Add(master,Toggle("使用 AI 功能",()=>prefs.UseAi,delegate {
-                prefs.UseAi=!prefs.UseAi;
-                resized();save();
-            }),1);
-            group.Children.Add(master);
-            group.Children.Add(Divider());
-            var row=UI.Columns(86,-1,16);
-            row.Margin=new Thickness(10,0,10,0);
-            UI.Add(row,UI.Text("AI 设置"));
-            var description=UI.Text("服务商、模型与 API 密钥",13,UI.Muted);
-            description.HorizontalAlignment=HorizontalAlignment.Right;
-            description.Margin=new Thickness(0,0,8,0);
-            UI.Add(row,description,1);
-            UI.Add(row,UI.Icon("M9 5 L16 12 L9 19",16,UI.Muted),2);
-            var model=UI.Button(row,OpenAiModel,"AI 设置",42);
-            model.Margin=new Thickness(-10,0,-10,0);
-            group.Children.Add(model);
-            var card=Card(group);
-            card.Margin=new Thickness(0,10,0,0);
-            page.Children.Add(card);
-            var translation=CategoryRow(UI.Spark,"AI 翻译","翻译开关与提示词",()=>OpenAi(save),true);
-            translation.Margin=new Thickness(0,10,0,0);
-            page.Children.Add(translation);
-            SwitchPage(page);
-        }
-        void OpenAi(Action save) {
-            var root=aiTranslationPage=new StackPanel {Margin=new Thickness(24,12,24,8)};
-            root.Children.Add(PageHeader("AI 翻译",ShowAiFeatures));
-            var page=new StackPanel();
-            var details=OptionDetails(page,prefs.AiTranslation);
+            var options=new StackPanel();
+            var details=OptionDetails(options,prefs.AiTranslation);
             var row=UI.Columns(-1,58);
             UI.Add(row,UI.Text("启用 AI 翻译",15));
             UI.Add(row,Toggle("启用 AI 翻译",()=>prefs.AiTranslation,delegate {
@@ -106,14 +92,32 @@ namespace QuickDict {
                 RevealDetails(details,prefs.AiTranslation);
                 resized();save();
             }),1);
-            var toggle=Card(row);
-            toggle.Padding=new Thickness(16,6,16,6);
-            toggle.Margin=new Thickness(0,6,0,4);
-            root.Children.Add(toggle);
-            root.Children.Add(details);
-            var hint=UI.Text((prefs.UseAi?"":"请在上一级打开「使用 AI 功能」后使用。")+"AI 翻译会向服务商发送原文和提示词，可能产生 API 费用。",13,UI.Muted);
-            hint.TextWrapping=TextWrapping.Wrap;hint.LineHeight=20;
-            hint.Margin=new Thickness(5,4,5,8);page.Children.Add(hint);
+            group.Children.Add(row);
+            // Let the highlight extend into the card padding without moving
+            // the text or clipping its rounded ends during the reveal.
+            details.Margin=new Thickness(-LinkInset,0,-LinkInset,0);
+            AddAiLink(options,"AI 设置",OpenAiModel);
+            AddAiLink(options,"提示词",OpenPrompt);
+            group.Children.Add(details);
+            page.Children.Add(Card(group));
+            page.Children.Add(LookupHint("使用 AI 时，原文和提示词将发送给所选服务商，可能产生费用。"));
+            SwitchPage(page);
+        }
+        const double LinkInset=9;
+        static void AddAiLink(StackPanel options,string title,Action open) {
+            var divider=Divider();
+            divider.Margin=new Thickness(LinkInset,9,LinkInset,9);
+            options.Children.Add(divider);
+            var line=UI.Columns(-1,18);
+            // The 16 px chevron already has 6 px of optical padding.
+            line.Margin=new Thickness(LinkInset,0,LinkInset-6,0);
+            UI.Add(line,UI.Text(title,15));
+            UI.Add(line,UI.Icon("M9 5 L16 12 L9 19",16,UI.Muted),1);
+            options.Children.Add(UI.Button(line,open,title,48,Brushes.Transparent,12,false,true));
+        }
+        void OpenPrompt() {
+            var page=aiTranslationPage=new StackPanel {Margin=new Thickness(24,16,24,12)};
+            page.Children.Add(PageHeader("提示词",ShowAiFeatures));
             var ai=prefs.Ai;
             var prompt=Field("翻译提示词");
             prompt.TextWrapping=TextWrapping.Wrap;prompt.AcceptsReturn=true;
@@ -136,7 +140,7 @@ namespace QuickDict {
                 if(error==null) prompt.Text=ai.Prompt;
                 note.Text=error??"提示词已保存";
             }));
-            SwitchPage(root);
+            SwitchPage(page);
         }
         void OpenAiModel() {
             var page=aiModelPage=new StackPanel {Margin=new Thickness(24,12,24,8)};
@@ -179,12 +183,39 @@ namespace QuickDict {
             UI.Add(status,state);UI.Add(status,erase,1);
             form.Children.Add(status);
             var card=Card(form);card.Margin=new Thickness(0,7,0,4);card.Padding=new Thickness(16,6,16,4);page.Children.Add(card);
-            page.Children.Add(AiFooter(note,"保存设置",delegate {
+            note.TextWrapping=TextWrapping.Wrap;
+            note.TextTrimming=TextTrimming.None;
+            note.Margin=new Thickness(4,6,4,14);
+            page.Children.Add(note);
+            var actions=UI.Columns(-1,12,-1);
+            var save=UI.Button(Center("保存设置",14,UI.Paper,true),delegate {
                 string error=ai.SaveModel(index,url.Text,model.Text,password.Password,forget);
                 if(error!=null) {note.Text=error;return;}
-                choose(index);
+                choose(index);resized();
                 note.Text=ai.Ready?"已保存 · "+AiOptions.Names[index]:"已保存，填写密钥后可用";
-            }));
+            },"保存设置",46,UI.Ink,14,false,true);
+            var test=UI.Button(Center("测试连接",14,UI.Ink,true),delegate{},"测试连接",46,UI.Paper,14,true,true);
+            test.Click+=async delegate {
+                if(!ai.Ready || ai.Index!=index || ai.Address(index)!=url.Text || ai.Models[index]!=model.Text || password.Password.Length>0 || forget){
+                    note.Text="请先保存模型和密钥";return;
+                }
+                test.IsEnabled=false;note.Text="正在测试连接…";
+                try {
+                    using(var client=new AiClient(new System.Net.Http.HttpClientHandler{AllowAutoRedirect=false}))
+                    using(var deadline=new System.Threading.CancellationTokenSource(15000))
+                        await client.Translate(ai,"Hello",true,deadline.Token);
+                    note.Text="连接成功，模型已返回译文";
+                }catch(AiFailure ex){note.Text=ex.Message;}
+                 catch(Exception){note.Text="连接失败，请检查网络或接口地址";}
+                finally{test.IsEnabled=true;}
+            };
+            UI.Add(actions,test);
+            UI.Add(actions,save,2);
+            page.Children.Add(actions);
+            var cost=UI.Text("测试会向已保存的模型发送 Hello 和当前提示词，可能产生费用。",12,UI.Muted);
+            cost.Margin=new Thickness(4,12,4,0);
+            cost.TextWrapping=TextWrapping.Wrap;
+            page.Children.Add(cost);
             choose(index);
             SwitchPage(page);
         }

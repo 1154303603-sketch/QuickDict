@@ -10,10 +10,12 @@ using Microsoft.Win32;
 
 namespace QuickDict {
     static class UI {
-        public static readonly FontFamily Font = new FontFamily(new Uri(AppDomain.CurrentDomain.BaseDirectory), "./assets/#MiSans, Microsoft YaHei UI");
+        static UI() {}
+        internal static string Resources=AppDomain.CurrentDomain.GetData("QuickDict.UI") as string??AppDomain.CurrentDomain.BaseDirectory;
+        public static readonly FontFamily Font = new FontFamily(new Uri(Resources), "./assets/#MiSans, Microsoft YaHei UI");
         public static readonly BitmapFrame Logo = LoadLogo();
         static BitmapFrame LoadLogo() {
-            var frames = new IconBitmapDecoder(new Uri(AppDomain.CurrentDomain.BaseDirectory + "assets/QuickDict.ico"),
+            var frames = new IconBitmapDecoder(new Uri(Resources + "assets/QuickDict.ico"),
                 BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames;
             var best=frames[0];
             foreach(var frame in frames) if(frame.PixelWidth>best.PixelWidth) best=frame;
@@ -21,7 +23,8 @@ namespace QuickDict {
         }
         public static SolidColorBrush Ink = new SolidColorBrush(), Muted = new SolidColorBrush(),
             Paper = new SolidColorBrush(), Base = new SolidColorBrush(), Line = new SolidColorBrush(),
-            Hover = new SolidColorBrush(), Selected = new SolidColorBrush();
+            Hover = new SolidColorBrush(), Selected = new SolidColorBrush(),
+            TabTrack = new SolidColorBrush(), TabFace = new SolidColorBrush();
         public static bool Dark;
         static bool initialized;
         public static void Theme(int mode) {
@@ -29,10 +32,10 @@ namespace QuickDict {
                 @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
                 "AppsUseLightTheme", 1) ?? 1) == 0);
             string[] colors = Dark ?
-                new [] {"F6F6F6","AEAEAF","252526","19191A","39393B","424244","555557"} :
-                new [] {"1B1B1D","707073","FFFFFF","F4F4F5","E6E6E8","ECECEE","DFDFE2"};
+                new [] {"F6F6F6","AEAEAF","252526","19191A","39393B","424244","555557","28282A","434345"} :
+                new [] {"1B1B1D","707073","FFFFFF","F4F4F5","E6E6E8","ECECEE","DFDFE2","E6E6E9","FFFFFF"};
             int i = 0;
-            foreach (var brush in new [] { Ink,Muted,Paper,Base,Line,Hover,Selected }) {
+            foreach (var brush in new [] { Ink,Muted,Paper,Base,Line,Hover,Selected,TabTrack,TabFace }) {
                 Color c = (Color)ColorConverter.ConvertFromString("#" + colors[i++]);
                 Color from = brush.Color;
                 brush.Color = c;
@@ -88,7 +91,7 @@ namespace QuickDict {
         }
         static ControlTemplate buttonTemplate;
         public static Button Button(UIElement content, Action click, string name, double height=44,
-            Brush fill=null,double radius=12,bool edge=false) {
+            Brush fill=null,double radius=12,bool edge=false,bool calm=false) {
             var template=fill==null?buttonTemplate:null;
             if (template == null) {
                 var root = new FrameworkElementFactory(typeof(Border));
@@ -103,10 +106,20 @@ namespace QuickDict {
                 if(fill==null) buttonTemplate=template;
             }
             var b = new Button {Content=content, Background=fill??Brushes.Transparent,BorderBrush=Line,Height=height,
-                Template=template,Cursor=Cursors.Hand,Focusable=false, RenderTransformOrigin=new Point(.5,.5),
-                RenderTransform=new ScaleTransform(), IsTabStop=false};
+                Template=template,Cursor=Cursors.Hand,Focusable=false, IsTabStop=false};
             System.Windows.Automation.AutomationProperties.SetName(b,name);
             b.Click += delegate {click();};
+            // Fixed-size controls keep their footprint during touch and mouse input.
+            if(calm) {
+                if(fill==Ink) {
+                    b.MouseEnter+=delegate {Animate(b,UIElement.OpacityProperty,b.Opacity,.90,110);};
+                    b.MouseLeave+=delegate {Animate(b,UIElement.OpacityProperty,b.Opacity,1,110);};
+                } else if(fill!=null) {
+                    b.MouseEnter+=delegate {b.Background=Hover;};
+                    b.MouseLeave+=delegate {b.Background=fill;};
+                }
+                return b;
+            }
             if(fill==Ink) {
                 b.MouseEnter += delegate { Animate(b,UIElement.OpacityProperty,b.Opacity,.84,110); };
                 b.MouseLeave += delegate { Animate(b,UIElement.OpacityProperty,b.Opacity,1,110); };
@@ -114,21 +127,10 @@ namespace QuickDict {
                 b.MouseEnter += delegate { b.Background=Hover; };
                 b.MouseLeave += delegate { b.Background=fill??Brushes.Transparent; };
             }
-            AnimatePress(b);
             return b;
         }
-        static void AnimatePress(Button b) {
-            Action<double> zoom = delegate(double factor) {
-                var scale=(ScaleTransform)b.RenderTransform;
-                Animate(scale,ScaleTransform.ScaleXProperty,scale.ScaleX,factor,110);
-                Animate(scale,ScaleTransform.ScaleYProperty,scale.ScaleY,factor,110);
-            };
-            b.PreviewMouseLeftButtonDown += delegate {zoom(.94);};
-            b.LostMouseCapture += delegate {zoom(1);};
-            b.PreviewMouseLeftButtonUp += delegate {zoom(1);};
-        }
-        public static Button ActionIcon(string icon,Action action,string label, double size=22) {
-            var b = Button(Icon(icon,size),action,label);
+        public static Button ActionIcon(string icon,Action action,string label, double size=22,bool calm=false) {
+            var b = Button(Icon(icon,size),action,label,44,calm?Brushes.Transparent:null,12,false,calm);
             b.Width=44;
             b.Clip=new EllipseGeometry(new Point(22,22),22,22);
             return b;

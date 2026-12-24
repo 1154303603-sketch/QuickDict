@@ -48,32 +48,34 @@ namespace QuickDict {
             Tests.Pump(210);
             Tests.Render((Border)Content,Width,Height,"home-"+suffix);
             CheckFrame(1);CheckFrame(1.25);CheckFrame(1.5);
-            Tests.Check(home.Children.Count==7,"header and six entries only");
+            Tests.Check(home.Children.Count==5 && scroll.ScrollableHeight==0,"four settings categories fit");
             for(int i=1;i<home.Children.Count;i++) {
                 var row=(Grid)((Button)home.Children[i]).Content;
                 var icon=(Border)row.Children[0];
                 var text=(StackPanel)row.Children[1];
                 var description=((TextBlock)text.Children[1]).Text;
                 Tests.Check(!description.Contains("px") && !description.Contains("配置") &&
-                    !description.Contains("晓晓") && !description.Contains("Windows") &&
+                    !description.Contains("Edge 语音") && !description.Contains("Windows") &&
                     !description.Contains(AiOptions.Names[prefs.Ai.Index]),"static category description");
                 double gap=text.TranslatePoint(new Point(),row).X-icon.TranslatePoint(new Point(icon.ActualWidth,0),row).X;
                 Tests.Check(Math.Abs(gap-14)<1.1,"icon and text spacing");
                 Tests.Check(row.Margin.Left==row.Margin.Right,"equal row insets");
             }
             Tests.Check(feedback.Text=="","no footer label");
-            ((Button)home.Children[2]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.FindButton(home,"查词、翻译与朗读设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Tests.Pump(370);
             Tests.Render((Border)Content,Width,Height,"lookup-settings-"+suffix);
             Tests.Check(scroll.ScrollableWidth==0 && scroll.ScrollableHeight==0,"lookup page fits");
             int saved=0;
-            var lookup=(StackPanel)scroll.Content;
+            var lookup=(StackPanel)translationSettingsPage.Children[2];
             lookup.Children.RemoveAt(lookup.Children.Count-1);
             var card=DirectTranslationCard(()=>saved++);
             lookup.Children.Add(card);
             var content=(StackPanel)card.Child;
             var toggle=(Button)((Grid)content.Children[0]).Children[1];
             var interval=(Border)content.Children[1];
+            toggle.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=MouseEnterEvent});
+            Tests.Check(toggle.Background==System.Windows.Media.Brushes.Transparent && toggle.RenderTransform.Value.IsIdentity,"switch hover is transparent");
             Tests.Check(prefs.DoubleEnter && interval.Visibility==Visibility.Visible,"double Enter on by default");
             prefs.DoublePressMs=700;
             toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(240);
@@ -81,9 +83,12 @@ namespace QuickDict {
             Tests.Check(!prefs.DoubleEnter && interval.Visibility==Visibility.Collapsed && saved==1,"interval hidden");
             toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(240);
             Tests.Render((Border)Content,Width,Height,"lookup-restored-"+suffix);
+            toggle.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=MouseEnterEvent});
+            Tests.Check(toggle.Background==System.Windows.Media.Brushes.Transparent && toggle.RenderTransform.Value.IsIdentity,"switch hover is transparent");
             Tests.Check(prefs.DoubleEnter && interval.Visibility==Visibility.Visible && interval.ActualHeight==44 &&
                 saved==2 && prefs.DoublePressMs==700,"interval restored");
-            ShowHome();Tests.Pump(350);
+            Tests.FindButton(translationSettingsPage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(scroll.Content==home,"lookup returns home");
             ((Button)home.Children[home.Children.Count-1]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Tests.Pump(390);
             var about=(StackPanel)scroll.Content;
@@ -105,7 +110,15 @@ namespace QuickDict {
             Tests.Pump(290);
             Tests.Render((Border)Content,Width,Height,"general-"+suffix);
             Tests.Check(!IsVisible && scroll.ScrollableWidth==0 && scroll.ScrollableHeight==0,"general fits");
-            HoverPreview((Button)startupPage.Children[startupPage.Children.Count-1],"shortcut-hover-"+suffix,false);
+            Tests.Check(Tests.FindButton(startupPage,"查词设置")==null,"lookup removed from general");
+            Tests.Check(Tests.FindButton(home,"组件管理设置")==null,"no duplicate components shortcut");
+            var packs=Tests.FindButton(startupPage,"组件管理");
+            Tests.Check(startupPage.Children.IndexOf(packs)==startupPage.Children.IndexOf(Tests.FindButton(startupPage,"软件更新"))+1,"components follows updates");
+            packs.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(scroll.Content==componentPage,"open component management");
+            Tests.FindButton(componentPage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(scroll.Content==startupPage,"components returns to general");
+            HoverPreview(Tests.FindButton(startupPage,"快捷键设置"),"shortcut-hover-"+suffix,false);
             Tests.Check(!scroll.Focusable && scroll.FocusVisualStyle==null,"no stock focus rectangle");
             Action<int> rebind=value=>{prefs.Shortcut=value;RefreshShortcut(null);};
             ShowShortcuts(rebind);Tests.Pump(355);
@@ -169,45 +182,55 @@ namespace QuickDict {
             orbToggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(290);
             Tests.Check(prefs.ShowOrb && panel.Children[1].Visibility==Visibility.Visible,"restore size");
             ShowHome();Tests.Pump(350);
-            ((Button)home.Children[5]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.FindButton(home,"查词、翻译与朗读设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.FindButton(translationSettingsPage,"朗读").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(240);
+            Tests.Render((Border)Content,Width,Height,"voice-"+suffix);
+            Tests.Check(languageTab==2 && Tests.FindButton(translationSettingsPage,"Edge 语音")!=null && scroll.ScrollableWidth==0,"voice tab");
+            Tests.FindButton(translationSettingsPage,"翻译").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(240);
             Tests.Render((Border)Content,Width,Height,"ai-features-"+suffix);
+            Tests.Check(scroll.Content==translationSettingsPage && Tests.FindButton(translationSettingsPage,"启用 AI 翻译")==null,"translation menu");
+            Tests.FindButton(translationSettingsPage,"AI 翻译").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Check(scroll.Content==aiFeaturesPage,"AI category");
-            var topCard=(Border)aiFeaturesPage.Children[1];
-            var modelCard=Tests.FindButton(aiFeaturesPage,"AI 设置");
-            var translateCard=Tests.FindButton(aiFeaturesPage,"AI 翻译");
-            var group=(StackPanel)topCard.Child;
-            Tests.Check(group.Children.Count==3 && ((Border)group.Children[1]).Height==1 &&
-                Tests.FindButton(group.Children[0],"使用 AI 功能")!=null && group.Children[2]==modelCard &&
-                translateCard.TranslatePoint(new Point(),topCard).Y>=topCard.ActualHeight+9,
-                "one AI card with a divider and separate translation card");
             ShowAiFeatures(delegate{});Tests.Pump(350);
-            var useAi=Tests.FindButton(aiFeaturesPage,"使用 AI 功能");
-            Tests.Check(!prefs.UseAi && !prefs.AiTranslation,"both switches off by default");
-            useAi.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Tests.Check(prefs.UseAi && !prefs.AiEnabled,"master alone cannot send translations");
+            var useAi=Tests.FindButton(aiFeaturesPage,"启用 AI 翻译");
+            Tests.Check(!prefs.AiTranslation && !prefs.AiEnabled,"translation off by default");
+            useAi.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(270);
+            Tests.Check(!prefs.AiEnabled && prefs.AiTranslation,"unconfigured model remains disabled");
+            Tests.Render((Border)Content,Width,Height,"ai-enabled-"+suffix);
+            foreach(var title in new[]{"AI 设置","提示词"}) {
+                var entry=Tests.FindButton(aiFeaturesPage,title);
+                var row=(Grid)entry.Content;
+                var label=(TextBlock)row.Children[0];
+                var before=label.TranslatePoint(new Point(),aiFeaturesPage);
+                entry.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=MouseEnterEvent});
+                Tests.Render((Border)Content,Width,Height,"ai-hover-"+(title=="提示词"?"prompt-":"settings-")+suffix);
+                var pos=label.TranslatePoint(new Point(),entry);
+                Tests.Check(entry.Background==UI.Hover && Math.Abs(pos.X-9)<1 &&
+                    before==label.TranslatePoint(new Point(),aiFeaturesPage),"aligned AI link hover");
+                entry.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=MouseLeaveEvent});
+            }
             Tests.FindButton(aiFeaturesPage,"AI 设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Render((Border)Content,Width,Height,"ai-model-"+suffix);
             Tests.Check(scroll.Content==aiModelPage && scroll.ScrollableHeight==0,"AI model settings page");
+            Tests.FindButton(aiModelPage,"自定义").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.Pump(220);
+            var test=Tests.FindButton(aiModelPage,"测试连接");
+            var save=Tests.FindButton(aiModelPage,"保存设置");
+            test.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=MouseEnterEvent});
+            Tests.Render((Border)Content,Width,Height,"ai-test-hover-"+suffix);
+            var l=test.TranslatePoint(new Point(),aiModelPage);
+            var r=save.TranslatePoint(new Point(),aiModelPage);
+            Tests.Check(test.Background==UI.Hover && l.Y==r.Y && Math.Abs(r.X-l.X-test.ActualWidth-12)<1 &&
+                test.ActualHeight==save.ActualHeight && scroll.ScrollableHeight==0,"model actions align");
             ShowAiFeatures(delegate{});Tests.Pump(350);
-            Tests.FindButton(aiFeaturesPage,"AI 翻译").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
-            Tests.Render((Border)Content,Width,Height,"ai-disabled-"+suffix);
-            var aiDetails=(Border)aiTranslationPage.Children[2];
-            var aiToggle=(Button)((Grid)((Border)aiTranslationPage.Children[1]).Child).Children[1];
-            Tests.Check(!prefs.AiEnabled && aiDetails.Visibility==Visibility.Collapsed,"AI defaults off");
-            aiToggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(270);
+            Tests.FindButton(aiFeaturesPage,"提示词").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(scroll.Content==aiTranslationPage && scroll.ScrollableHeight==0,"prompt page fits");
             Tests.Render((Border)Content,Width,Height,"save-"+suffix);
-            var aiPage=(StackPanel)aiDetails.Child;
-            var prompt=(TextBox)((Border)aiPage.Children[2]).Child;
-            Tests.Check(prefs.AiEnabled && aiDetails.Visibility==Visibility.Visible && prompt.ActualHeight>0 &&
-                prompt.Text==prefs.Ai.Prompt && aiDetails.ActualHeight>=aiPage.DesiredSize.Height-1,"AI prompt fully revealed");
-            Tests.Check(scroll.ScrollableHeight==0 && scroll.ScrollableWidth==0,"AI settings fit");
-            var footer=(Grid)aiPage.Children[aiPage.Children.Count-1];
-            HoverPreview((Button)footer.Children[1],"save-hover-"+suffix,true);
-            aiToggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(270);
-            Tests.Check(!prefs.AiEnabled && aiDetails.Visibility==Visibility.Collapsed,"hide AI options");
             ((Button)((Grid)aiTranslationPage.Children[0]).Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Tests.Pump(345);
-            Tests.Check(scroll.Content==aiFeaturesPage,"AI back navigation");
+            Tests.Check(scroll.Content==aiFeaturesPage && Tests.FindButton(aiFeaturesPage,"AI 设置")!=null,"AI back navigation");
+            Tests.FindButton(aiFeaturesPage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(scroll.Content==translationSettingsPage,"AI returns to translation settings");
             Close();
         }
     }

@@ -113,7 +113,7 @@ namespace QuickDict {
             }
         }
         public void Say(Entry entry, Preferences prefs,Action<string> status) {
-            SayText(entry.Word,prefs.Online,status);
+            SayText(entry.Word,prefs.Online && !Packs.Busy && Packs.Voice,status);
         }
         public async void SayText(string text,bool online,Action<string> status) {
             string key=AudioCache.Key(text,online);
@@ -145,7 +145,7 @@ namespace QuickDict {
                     return;
                 } catch (Exception) {
                     if(token.IsCancellationRequested) return;
-                    status("晓晓暂不可用，使用离线语音");
+                    status("Edge 语音暂不可用，使用离线语音");
                 }
             }
             PlayLocal(text,token,status);

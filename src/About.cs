@@ -50,7 +50,7 @@ namespace QuickDict {
                     AboutRow(body,"切换译文","启用 AI 翻译后，按回车切换本地与 AI 译文");
                 } else if(index==1) {
                     AboutRow(body,"本地处理","查词、输入预测和本地翻译均可离线使用。");
-                    AboutRow(body,"在线服务","AI 翻译会向所选服务发送原文和提示词。晓晓在线朗读会将朗读文本发送给微软。");
+                    AboutRow(body,"在线服务","AI 翻译会向所选服务发送原文和提示词。Edge 语音会将朗读文本发送给微软。");
                     AboutRow(body,"数据保存","翻译和语音缓存随退出清空。API 密钥由当前 Windows 账户加密保存。");
                 } else {
                     AboutRow(body,"词库","ECDICT  ·  Linwei  ·  MIT");

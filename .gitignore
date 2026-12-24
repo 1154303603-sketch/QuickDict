@@ -1,4 +1,5 @@
 .cache/
+dist/
 bin/
 *.zip
 __pycache__/

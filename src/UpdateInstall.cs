@@ -21,7 +21,7 @@ namespace QuickDict {
             File.Copy(Path.Combine(Root,"QuickDict.exe"),helper);
             Launch(helper,"--apply "+Process.GetCurrentProcess().Id+" "+version);
         }
-        static void CheckParents(string root,string relative) {
+        internal static void CheckParents(string root,string relative) {
             var path=root;
             foreach(var part in relative.Split('/')) {
                 path=Path.Combine(path,part);
@@ -71,9 +71,12 @@ namespace QuickDict {
             } catch(ArgumentException) { }
             try {
                 var m=UpdatePackage.Parse(File.ReadAllBytes(Path.Combine(Root,"manifest.json")),
-                    File.ReadAllBytes(Path.Combine(Root,"manifest.sig")),version);
+                    File.ReadAllBytes(Path.Combine(Root,"manifest.sig")),version,File.Exists(Path.Combine(Root,"offline"))?"base":null);
                 if(!ReleaseNumber.IsUpgrade(version,Release.Version)) throw new InvalidDataException();
                 var changes=m.Changes(root);
+                if(File.Exists(Path.Combine(root,"assets/installed/base.json")) && m.files.All(f=>Packs.Owns("base",f.path)))
+                    Bundle.AddReceipt(Root,changes,"base",File.ReadAllBytes(Path.Combine(Root,"manifest.json")),
+                        File.ReadAllBytes(Path.Combine(Root,"manifest.sig")));
                 using(var ready=new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\QuickDict-"+guid.ToString("N"))) {
                     Replace(root,Root,changes,delegate {
                         using(var next=Launch(exe,"--updated "+guid.ToString("N"))) {

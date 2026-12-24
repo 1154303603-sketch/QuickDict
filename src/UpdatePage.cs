@@ -20,7 +20,7 @@ namespace QuickDict {
             if(updatePage==null) BuildUpdatePage();
             SwitchPage(updatePage);
             refreshUpdate();
-            if(!Updates.Busy && !Updates.Ready && Updates.Status=="尚未检查更新") Updates.Check(false);
+            // The import action must remain available on an offline machine.
         }
         static TextBlock Center(string value,double size,Brush color,bool strong=false) {
             var label=UI.Text(value,size,color,strong);
@@ -53,8 +53,18 @@ namespace QuickDict {
             page.Children.Add(progress);
             var info=Center("",13,UI.Muted);info.Margin=new Thickness(0,0,0,12);page.Children.Add(info);
             var label=Center("",15,UI.Paper,true);label.HorizontalAlignment=HorizontalAlignment.Center;
-            var button=UI.Button(label,()=>service.Check(service.Next!=""),"检查更新",46,UI.Ink,14);
+            var button=UI.Button(label,()=>{
+                if(service.Downloading)CancelUpdate();
+                else if(service.Ready)RequestInstall();
+                else service.Check(service.Next!="");
+            },"检查更新",46,UI.Ink,14,false,true);
             button.Width=182;page.Children.Add(button);
+            var import=UI.Button(Center("导入更新包",14,UI.Ink),delegate{
+                var picker=new Microsoft.Win32.OpenFileDialog {Filter="QuickDict 便携包|*.zip"};
+                if(picker.ShowDialog(this)==true)service.Import(picker.FileName);
+            },"导入更新包",42);
+            import.Width=182;import.Margin=new Thickness(0,6,0,0);
+            page.Children.Add(import);
             bool spinning=false;
             refreshUpdate=delegate {
                 bool loading=service.Busy && !service.Downloading;
@@ -73,12 +83,14 @@ namespace QuickDict {
                 progress.Visibility=service.Downloading?Visibility.Visible:Visibility.Collapsed;
                 progress.Value=service.Percent;
                 info.Text=service.Downloading?service.ProgressText:service.Ready?
-                    (service.WillInstall?"查词和翻译窗口收起后，关闭设置即可安装":"点击立即更新，关闭设置后安装"):
+                    (service.InstallBlocked()?"组件任务完成前不会重启安装":service.WillInstall?"关闭设置并收起查词窗口后自动安装":"准备就绪，可立即安装"):
                     active?"下载大小约 "+UpdateService.Size(service.Bytes):"";
                 info.Visibility=info.Text==""?Visibility.Collapsed:Visibility.Visible;
-                bool pending=service.Ready && service.WillInstall;
-                button.Visibility=service.Busy || pending?Visibility.Collapsed:Visibility.Visible;
-                label.Text=active?"立即更新":"检查更新";
+                button.Visibility=loading?Visibility.Collapsed:Visibility.Visible;
+                button.IsEnabled=!service.Cancelling && !(service.Ready && service.InstallBlocked());
+                button.Opacity=button.IsEnabled?1:.5;
+                import.IsEnabled=service.CanImport;import.Opacity=import.IsEnabled?1:.4;
+                label.Text=service.Downloading?"取消下载":service.Ready?"立即安装":active?"立即更新":"检查更新";
                 System.Windows.Automation.AutomationProperties.SetName(button,label.Text);
             };
             service.Changed+=refreshUpdate;
