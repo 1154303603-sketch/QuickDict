@@ -1,0 +1,1 @@
+import{_ as a,o as e,c as r,a2 as d}from"./chunks/framework.D9x5qbfs.js";const _=JSON.parse('{"title":"数据与隐私","description":"","frontmatter":{},"headers":[],"relativePath":"privacy.md","filePath":"privacy.md"}'),o={name:"privacy.md"};function i(n,t,h,l,s,c){return e(),r("div",null,[...t[0]||(t[0]=[d("",9)])])}const b=a(o,[["render",i]]);export{_ as __pageData,b as default};
