@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 360">
+<defs>
+ <linearGradient id="sky" x2=".8" y2="1"><stop stop-color="#84bbff"/><stop offset=".6" stop-color="#d1ecff"/><stop offset="1" stop-color="#a59aff"/></linearGradient>
+ <clipPath id="box"><rect x="15" y="25" width="470" height="310" rx="46"/></clipPath>
+ <filter id="shadow" x="-30%" y="-60%" width="160%" height="250%"><feDropShadow dy="9" stdDeviation="10" flood-color="#153768" flood-opacity=".19"/></filter>
+</defs>
+<g clip-path="url(#box)">
+ <rect width="500" height="360" fill="url(#sky)"/><circle cx="414" cy="90" r="32" fill="#fff5df"/>
+ <path fill="#87b2ee" d="M0 94Q180 312 500 184V360H0Z"/>
+ <path fill="#6185de" d="M0 311Q201 314 500 134V360H0Z"/>
+ <path fill="#375ac2" d="M0 232Q224 357 500 274V360H0Z"/>
+</g>
+<g font-family="Segoe UI,Microsoft YaHei,sans-serif" fill="#19243b">
+ <g filter="url(#shadow)" fill="white" fill-opacity=".94"><rect x="62" y="79" width="376" height="54" rx="27"/><rect x="62" y="142" width="376" height="138" rx="21"/></g>
+ <g fill="none" stroke="#3568dd" stroke-linecap="round" stroke-width="2"><circle cx="90" cy="105" r="6.5"/><path d="M95 110l5 5"/></g>
+ <text x="114" y="113" font-size="20">horizon</text>
+ <text x="86" y="187" font-size="30" font-weight="700">horizon</text>
+ <text x="87" y="216" font-size="17" fill="#526485">/həˈraɪzən/</text>
+ <text x="87" y="252" font-size="18"><tspan fill="#2854bb">n.</tspan>　地平线；眼界，视野</text>
+</g></svg>

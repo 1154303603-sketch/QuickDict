@@ -1,0 +1,1 @@
+import{_ as a,o,c as t,a2 as i}from"./chunks/framework.D9x5qbfs.js";const _=JSON.parse('{"title":"英文朗读","description":"","frontmatter":{},"headers":[],"relativePath":"guide/voice.md","filePath":"guide/voice.md"}'),r={name:"guide/voice.md"};function d(n,e,s,c,l,h){return o(),t("div",null,[...e[0]||(e[0]=[i("",9)])])}const u=a(r,[["render",d]]);export{_ as __pageData,u as default};
