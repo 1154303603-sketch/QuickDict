@@ -8,6 +8,7 @@
 <title>QuickDict · Windows 离线查词与翻译</title>
 <meta name="description" content="按 Alt + P，在当前窗口查词。QuickDict 内置约 77 万条词目，支持中文反查、英文朗读、离线翻译和可选 AI 翻译。">
 <style>
+:root{color-scheme:light dark}
 *{box-sizing:border-box}
 body{margin:0;background:#f8faff;color:#102346;font:16px/1.7 "MiSans","MiSans VF","Microsoft YaHei",sans-serif}
 main,header,footer{width:min(1160px,90%);margin:auto}
@@ -60,6 +61,21 @@ summary::after{content:'+';color:#2060e4;font-size:22px}
 details[open] summary::after{content:'−'}
 details p{padding:12px 24px 4px 0}
 footer{border-top:1px solid #dce4f1;padding:26px 0;color:#566986;font-size:14px}
+@media(prefers-color-scheme:dark){
+body{background:#0e1420;color:#eef3fc}
+p,footer{color:#b7c5db}
+small{color:#aabbd3}
+em,.version,a:hover,summary::after,.bar svg,.result b,article svg{color:#8ab6ff}
+.logo{border-radius:50%;outline:1px solid #ffffff45}
+kbd{background:#253248;color:#dce8ff;border-color:#445571}
+#features,details,footer{border-color:#2b384c}
+article:nth-child(2) svg{color:#baa9ff}
+article:last-child svg{color:#62dcd1}
+.scene{background:linear-gradient(#101e42,#345189 45%,#88769f 66%,#172946)}
+canvas{filter:brightness(.62) saturate(.85)}
+.bar,.result,.tabs{background:#101b30e8;border-color:#ffffff32;box-shadow:0 12px 32px #05091a40}
+button[aria-pressed=true]{background:#304d7d;color:#fff}
+}
 @media(max-width:920px){
 .hero{grid-template-columns:1fr;gap:36px;text-align:center;padding:26px 0 42px}
 .actions{justify-content:center}.lead{margin:auto;font-size:16px}.scene{height:420px}
@@ -109,7 +125,7 @@ h1{font-size:clamp(34px,9.8vw,46px)}.lead{max-width:330px}.actions{gap:16px;marg
 <details><summary>怎样离线翻译整句？</summary><p>从系统托盘打开 QuickDict 设置，在「通用 → 组件管理」安装离线翻译组件。之后输入句子，按 Ctrl + Enter 直接翻译。AI 翻译默认关闭，使用时会把原文和提示词发送给你选择的服务商。</p></details>
 </section>
 </main>
-<footer><span>QuickDict · Windows</span><a href="https://hyperos.mi.com/font/">MiSans 字体</a><a href="https://github.com/miyabizzz/QuickDict/issues">反馈问题 ↗</a></footer>
+<footer><span>QuickDict · Windows</span><a href="https://github.com/miyabizzz/QuickDict/issues">反馈问题 ↗</a></footer>
 <script>
 const examples = [
   ['horizon','horizon','/həˈraɪzən/','n.','地平线；眼界，视野'],
