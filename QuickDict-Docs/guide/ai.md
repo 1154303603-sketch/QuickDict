@@ -2,6 +2,23 @@
 
 AI 翻译默认关闭。只需要本地翻译时，可以跳过本页。
 
+## 申请 API Key
+
+在下表中选择你准备使用的服务商，登录官方控制台，创建一个供 QuickDict 使用的 API Key（接口密钥）。只需选择一家。
+
+| 服务商 | 官方申请入口 |
+| --- | --- |
+| DeepSeek | [DeepSeek 开放平台 · API keys](https://platform.deepseek.com/api_keys) |
+| 通义千问 | [阿里云百炼 · 北京地域 API Key](https://bailian.console.aliyun.com/cn-beijing/model/settings/api-key) |
+| 智谱 GLM | [智谱开放平台 · API 密钥](https://open.bigmodel.cn/usercenter/proj-mgmt/apikeys) |
+| OpenAI | [OpenAI Platform · API keys](https://platform.openai.com/api-keys) |
+
+复制新密钥并粘贴到 QuickDict 的「AI 设置」中。不要把控制台的网址填进接口地址栏。使用百炼时，密钥和接口地址需要属于同一地域，详见[各地域的配置说明](https://help.aliyun.com/zh/model-studio/get-api-key)。
+
+::: tip 保护密钥
+只在自己的设备上填写密钥。若不慎公开，请立即到对应控制台撤销并重新创建。使用前请查看服务商的计费规则。
+:::
+
 ## 连接服务
 
 1. 在「设置 → 查词、翻译与朗读 → 翻译 → AI 翻译」打开「启用 AI 翻译」。
