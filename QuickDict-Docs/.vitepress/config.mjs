@@ -1,4 +1,6 @@
 import { defineConfig } from 'vitepress'
+import { copyFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
 export default defineConfig({
   lang: 'zh-CN',
@@ -6,8 +8,19 @@ export default defineConfig({
   description: 'Windows 离线查词与翻译使用指南',
   base: '/docs/',
   outDir: '../docs/docs',
+  async buildEnd({ outDir }) {
+    await copyFile(new URL('./release.js', import.meta.url), join(outDir, 'release.js'))
+  },
   srcExclude: ['README.md'],
-  head: [['link', {rel: 'icon', href: '/docs/quickdict.svg', type:'image/svg+xml'}]],
+  head: [
+    ['link', {rel: 'icon', href: '/docs/quickdict.svg', type:'image/svg+xml'}],
+    ['link', {
+      rel:'stylesheet', href:'https://cdn.jsdelivr.net/npm/misans@5.0.0/lib/Normal/MiSansVF.min.css',
+      crossorigin:'anonymous', referrerpolicy:'no-referrer',
+      integrity:'sha384-U8x6g07nETBORc1rxhodvJEdXMoxjXAX1LL5KfS6tBNDfHMlYJPjGR/GX+8x6Zv+',
+      media:'print', onload:"this.media='all'"
+    }]
+  ],
   themeConfig: {
     logo: '/quickdict.svg',
     nav: [
@@ -53,6 +66,5 @@ export default defineConfig({
       modal:{noResultsText:'没有找到相关内容',resetButtonTitle:'清空',displayDetails:'显示详情',
         footer:{selectText:'选择',navigateText:'切换',closeText:'关闭'}}
     }}},
-    footer:{message:'QuickDict 1.7.6 · Windows 10 / 11 x64'}
   }
 })

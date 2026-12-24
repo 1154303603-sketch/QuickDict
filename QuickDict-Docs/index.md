@@ -8,13 +8,6 @@ hero:
   image:
     src: /lookup.svg
     alt: 在 QuickDict 中查询 horizon，查看音标和中文释义
-  actions:
-    - theme: brand
-      text: 快速上手
-      link: /guide/start
-    - theme: alt
-      text: 下载 Windows 版 ↗
-      link: https://github.com/miyabizzz/QuickDict/releases/latest
 features:
   - title: 划词与反查
     details: 阅读时选中生词，用 Alt + P 调出查词栏。想不起英文时，试试输入中文描述。

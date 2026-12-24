@@ -1,10 +1,13 @@
+---
+download: true
+---
 # 下载与安装
 
-本指南适用于 QuickDict 1.7.6。基础包内置约 77 万条 ECDICT 词目，解压后就能离线查词。整句离线翻译需要另装组件。
+QuickDict 基础包内置 ECDICT 词库，解压后就能离线查词。整句离线翻译需要另装组件。
 
 ## 下载便携版
 
-[下载 1.7.6 便携 ZIP（46.7 MB）](https://github.com/miyabizzz/QuickDict/releases/download/v1.7.6/QuickDict-1.7.6-Windows-x64.zip) · [查看最新版本](https://github.com/miyabizzz/QuickDict/releases/latest)
+<ReleaseDownload />
 
 电脑需要 64 位 Windows 10 或 11 和 .NET Framework 4.8。要确认系统类型，打开 Windows 设置 → 系统 → 关于，查看「系统类型」。
 

@@ -2,13 +2,14 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/misans@5.0.0/lib/Normal/MiSansVF.min.css" crossorigin="anonymous" integrity="sha384-U8x6g07nETBORc1rxhodvJEdXMoxjXAX1LL5KfS6tBNDfHMlYJPjGR/GX+8x6Zv+" referrerpolicy="no-referrer" media="print" onload="this.media='all'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="./quickdict.svg" type="image/svg+xml">
 <title>QuickDict · Windows 离线查词与翻译</title>
 <meta name="description" content="按 Alt + P，在当前窗口查词。QuickDict 内置约 77 万条词目，支持中文反查、英文朗读、离线翻译和可选 AI 翻译。">
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f8faff;color:#102346;font:16px/1.7 "Segoe UI","Microsoft YaHei",sans-serif}
+body{margin:0;background:#f8faff;color:#102346;font:16px/1.7 "MiSans","MiSans VF","Microsoft YaHei",sans-serif}
 main,header,footer{width:min(1160px,90%);margin:auto}
 header,nav,a,.brand,footer,.actions,.bar,.tabs,summary{display:flex;align-items:center}
 header,footer,summary{justify-content:space-between}
@@ -16,7 +17,7 @@ header{height:88px}
 a{color:inherit;text-decoration:none;gap:8px}
 nav{gap:32px;font-size:15px;font-weight:500}
 a:hover{color:#135be3}
-.brand{font:bold 24px Arial;letter-spacing:-1px;gap:10px}
+.brand{font-weight:700;font-size:24px;letter-spacing:-1px;gap:10px}
 svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
 .logo{width:37px;height:37px}
 .hero{display:grid;grid-template-columns:46% 54%;align-items:center;padding:42px 0 66px}
@@ -25,7 +26,7 @@ em{font-style:normal;color:#225fea}
 .version{font-weight:600;color:#245dc6;letter-spacing:.02em;font-size:14px}
 p{color:#536582;margin:0}
 .lead{font-size:18px;max-width:405px;line-height:1.9;margin-right:24px}
-kbd{font:600 .86em "Segoe UI",sans-serif;white-space:nowrap;color:#294368;background:white;border:1px solid #d6dfed;border-bottom-width:3px;border-radius:6px;padding:1px 6px}
+kbd{font:600 .86em "MiSans","MiSans VF",sans-serif;white-space:nowrap;color:#294368;background:white;border:1px solid #d6dfed;border-bottom-width:3px;border-radius:6px;padding:1px 6px}
 .actions{gap:23px;margin:31px 0 13px;font-size:15px;font-weight:600}
 .download{background:#185bec;color:white;padding:14px 23px;border-radius:14px;box-shadow:0 8px 22px #2464ed30;font-size:17px;gap:11px}
 .download:hover{background:#1149c7;color:white}
@@ -65,7 +66,7 @@ footer{border-top:1px solid #dce4f1;padding:26px 0;color:#566986;font-size:14px}
 .demo{text-align:left}#features{gap:24px}article p{font-size:15px}
 }
 @media(max-width:660px){
-header{height:70px}.brand{font-size:21px}nav{gap:16px;font-size:14px}nav a:first-child{display:none}
+header{height:70px}.brand{font-size:21px}nav{gap:16px;font-size:14px}
 h1{font-size:clamp(34px,9.8vw,46px)}.lead{max-width:330px}.actions{gap:16px;margin-top:24px}
 .download{padding:13px 16px;font-size:15px}.scene{height:365px;border-radius:25px}
 .demo{width:89%}.bar{height:49px;font-size:16px}.result{padding:16px 20px;min-height:147px;font-size:15px}
@@ -77,15 +78,15 @@ h1{font-size:clamp(34px,9.8vw,46px)}.lead{max-width:330px}.actions{gap:16px;marg
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true"><symbol id="lens" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol></svg>
 <header><a class="brand" href="./"><img class="logo" src="./quickdict.svg" alt="">QuickDict</a>
-<nav><a href="#features">主要功能</a><a href="./docs/">使用文档</a><a href="https://github.com/miyabizzz/QuickDict">GitHub ↗</a></nav></header>
+<nav><a href="./docs/">使用文档</a><a href="https://github.com/miyabizzz/QuickDict">GitHub ↗</a></nav></header>
 <main>
 <section class="hero">
 <div>
-<div class="version">QuickDict 1.7.6　·　Windows 版</div>
+<div class="version">QuickDict<span id="version"></span>　·　Windows 版</div>
 <h1>随手查词，<br><em>不用切换窗口。</em></h1>
 <p class="lead">选中英文，按 <kbd>Alt</kbd> + <kbd>P</kbd> 再回车，就能在原文旁看释义。点一下悬浮按钮，触屏也能查。</p>
-<div class="actions"><a class="download" href="https://github.com/miyabizzz/QuickDict/releases/download/v1.7.6/QuickDict-1.7.6-Windows-x64.zip"><svg viewBox="0 0 20 20" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M1 1h8.4v8.4H1zM10.6 1H19v8.4h-8.4zM1 10.6h8.4V19H1zM10.6 10.6H19V19h-8.4z"/></svg>下载 Windows 版</a><a href="https://github.com/miyabizzz/QuickDict/releases">版本记录 ↗</a></div>
-<small>Windows 10 / 11 x64　·　便携 ZIP　·　46.7 MB</small>
+<div class="actions"><a class="download" href="https://github.com/miyabizzz/QuickDict/releases/latest"><svg viewBox="0 0 20 20" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M1 1h8.4v8.4H1zM10.6 1H19v8.4h-8.4zM1 10.6h8.4V19H1zM10.6 10.6H19V19h-8.4z"/></svg><span id="download-label">查看最新发布 ↗</span></a><a href="https://github.com/miyabizzz/QuickDict/releases">版本记录 ↗</a></div>
+<small>Windows 10 / 11 x64　·　便携 ZIP<span id="size"></span></small>
 </div>
 <div class="scene" aria-label="功能示例">
 <canvas width="1260" height="980" aria-hidden="true"></canvas>
@@ -108,7 +109,7 @@ h1{font-size:clamp(34px,9.8vw,46px)}.lead{max-width:330px}.actions{gap:16px;marg
 <details><summary>怎样离线翻译整句？</summary><p>从系统托盘打开 QuickDict 设置，在「通用 → 组件管理」安装离线翻译组件。之后输入句子，按 Ctrl + Enter 直接翻译。AI 翻译默认关闭，使用时会把原文和提示词发送给你选择的服务商。</p></details>
 </section>
 </main>
-<footer><span>QuickDict · Windows</span><a href="https://github.com/miyabizzz/QuickDict/issues">反馈问题 ↗</a></footer>
+<footer><span>QuickDict · Windows</span><a href="https://hyperos.mi.com/font/">MiSans 字体</a><a href="https://github.com/miyabizzz/QuickDict/issues">反馈问题 ↗</a></footer>
 <script>
 const examples = [
   ['horizon','horizon','/həˈraɪzən/','n.','地平线；眼界，视野'],
@@ -159,6 +160,16 @@ for(const [x,y,s] of [[92,90,1],[131,67,.72],[160,82,.54]]){
   ctx.beginPath();ctx.moveTo(x-11*s,y-4*s);ctx.quadraticCurveTo(x-4*s,y-5*s,x,y);
   ctx.quadraticCurveTo(x+3*s,y-7*s,x+10*s,y-8*s);ctx.stroke();
 }
+</script>
+<script type="module">
+import { latestRelease } from './docs/release.js'
+latestRelease().then(({version, size, url}) => {
+  if (version) document.querySelector('#version').textContent = ' ' + version
+  if (!size) return
+  document.querySelector('.download').href = url
+  document.querySelector('#download-label').textContent = '下载 Windows 版'
+  document.querySelector('#size').textContent = '　·　' + size
+})
 </script>
 </body>
 </html>
