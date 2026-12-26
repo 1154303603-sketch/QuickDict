@@ -25,6 +25,7 @@ namespace QuickDict {
         public string hash {get;set;}
         public long length {get;set;}
         public UpdateFile[] files {get;set;}
+        public ComponentAsset asset {get;set;}
         internal const string FallbackRepo="miyabizzz/QuickDict";
         internal string Repository=FallbackRepo;
         internal string URL {get{return "https://github.com/"+Repository+"/releases/download/v"+version+"/QuickDict-"+version+"-Windows-x64.zip";}}
@@ -37,7 +38,7 @@ namespace QuickDict {
                 p.TrimEnd(' ','.')==p && p.IndexOfAny(Path.GetInvalidFileNameChars())<0 &&
                 !Regex.IsMatch(p,@"^(con|prn|aux|nul|com\d|lpt\d)(\.|$)",RegexOptions.IgnoreCase)) &&
                 (path=="QuickDict.exe" || path=="README.md" || path=="translate.py" || path=="speak.py" ||
-                 Regex.IsMatch(path,@"^(assets|voice|translation)/"));
+                 Regex.IsMatch(path,@"^(assets|voice|translation|ocr|hy)/"));
         }
         internal static UpdatePackage Parse(byte[] data,byte[] signature,string wanted,string kind=null,bool receipt=false) {
             using(var rsa=new RSACryptoServiceProvider()) {
@@ -48,11 +49,13 @@ namespace QuickDict {
             var m=new JavaScriptSerializer().Deserialize<UpdatePackage>(Encoding.UTF8.GetString(data));
             var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if(m==null || (m.kind!=kind && !(receipt && kind=="base" && m.kind==null))) throw new InvalidDataException("包类型不匹配");
+            if((kind=="hy")!=(m.asset!=null) || (m.asset!=null && (!m.asset.Allowed() || m.files.Any(f=>f.path==m.asset.Relative))))
+                throw new InvalidDataException("组件资源清单无效");
             if(wanted==null) wanted=m.version;
             ReleaseNumber.Parse(wanted);
             if(m==null || m.version!=wanted || m.files==null || m.length<=0) throw new InvalidDataException("版本清单不匹配");
             foreach(var f in m.files)
-                if(!ValidPath(f.path) || !names.Add(f.path) || f.size<0 || f.start<0 ||
+                if(!ValidPath(f.path) || (kind==null && (f.path.StartsWith("hy/") || f.path.StartsWith("ocr/"))) || !names.Add(f.path) || f.size<0 || f.start<0 ||
                     f.packed<=0 || f.start>m.length-f.packed || !Regex.IsMatch(f.hash,@"^[a-f0-9]{64}$"))
                     throw new InvalidDataException("无效的更新文件条目");
             if(kind!=null && (m.files.Length==0 || m.files.Any(f=>!Packs.Owns(kind,f.path)))) throw new InvalidDataException("包内文件不属于此组件");

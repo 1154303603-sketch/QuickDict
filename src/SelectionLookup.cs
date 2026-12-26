@@ -146,11 +146,12 @@ namespace QuickDict {
                 }));
             });
         }
-        void SummonText(string text,bool orbTap=false) {
+        bool pendingOcr;
+        void SummonText(string text,bool orbTap=false,bool capture=false) {
             if(orbTap) Expand();else Summon();
-            if(summonPending) {pendingSelection=text;return;}
+            if(summonPending) {pendingSelection=text;pendingOcr=capture;return;}
             var target=!orbTap && fixedBar!=null && fixedBar.expanded?fixedBar:this;
-            if(!prefs.SelectionLookup || String.IsNullOrEmpty(text) || !target.expanded || target.input.Text.Length!=0 || target.live) return;
+            if((!capture && !prefs.SelectionLookup) || String.IsNullOrEmpty(text) || !target.expanded || target.input.Text.Length!=0 || target.live) return;
             // Selection import is an edit, never a query. The first explicit
             // Enter / search action follows the normal dictionary-first path.
             ++target.generation;
@@ -159,6 +160,10 @@ namespace QuickDict {
             target.ignore=true;
             try {target.input.Text=text;target.input.SelectAll();}
             finally {target.ignore=false;}
+            if(capture){
+                target.HideList();target.choices.Clear();target.buttons.Clear();target.selection=-1;
+                target.Morph(true);target.output.Content=target.ManualActions();
+            }
         }
     }
 }

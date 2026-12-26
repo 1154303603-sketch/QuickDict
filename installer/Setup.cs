@@ -47,7 +47,7 @@ namespace QuickDict {
                     string root=custom==null?DefaultFolder:Path.GetFullPath(custom.Substring(5));
                     InstallCore(root,CancellationToken.None,n=>{});
                     Maintenance.Register(root,!args.Contains("/nostartup"),args.Contains("/desktop"));
-                    if(args.Contains("/full"))foreach(var k in Packs.Names) Packs.Acquire(root,Source,k,false,CancellationToken.None,(s,n)=>{}).GetAwaiter().GetResult();
+                    if(args.Contains("/full"))foreach(var k in Packs.Basic) Packs.Acquire(root,Source,k,false,CancellationToken.None,(s,n)=>{}).GetAwaiter().GetResult();
                     return 0;
                 }
                 temp=Bundle.Temp(Path.GetTempPath());Prepare(temp);
@@ -318,7 +318,7 @@ namespace QuickDict {
         void Estimate(){
             int disk=96;
             double download=0;
-            foreach(string k in Packs.Names)if(Want(k) && !Packs.Present(folder,k)){
+            foreach(string k in Packs.Basic)if(Want(k) && !Packs.Present(folder,k)){
                 disk+=k=="translation"?272:k=="runtime"?26:4;
                 if(!File.Exists(Path.Combine(Source,"Components",k+".qdpkg")))download+=k=="translation"?174:k=="runtime"?13.6:1.4;
             }
@@ -367,7 +367,7 @@ namespace QuickDict {
                 await Task.Run(()=>{
                     InstallCore(folder,ct,n=>update("安装基础文件",n));
                     Maintenance.Register(folder,startup,desktop);core=true;
-                    if(custom)foreach(var k in Packs.Names)if(Want(k) && !Packs.Present(folder,k)){
+                    if(custom)foreach(var k in Packs.Basic)if(Want(k) && !Packs.Present(folder,k)){
                         ct.ThrowIfCancellationRequested();
                         Packs.Acquire(folder,Source,k,false,ct,update).GetAwaiter().GetResult();
                     }

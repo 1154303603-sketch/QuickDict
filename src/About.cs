@@ -47,16 +47,16 @@ namespace QuickDict {
                     AboutRow(body,"唤出查词","点悬浮按钮，或在「通用」设置快捷键");
                     AboutRow(body,"补全单词","按 Tab 依次选择候选词");
                     AboutRow(body,"直接翻译","Ctrl + Enter、连按两次 Enter 或双击放大镜");
-                    AboutRow(body,"切换译文","启用 AI 翻译后，按回车切换本地与 AI 译文");
+                    AboutRow(body,"切换译文","启用在线翻译后，按回车切换离线与在线译文");
                 } else if(index==1) {
-                    AboutRow(body,"本地处理","查词、输入预测和本地翻译均可离线使用。");
-                    AboutRow(body,"在线服务","AI 翻译会向所选服务发送原文和提示词。Edge 语音会将朗读文本发送给微软。");
+                    AboutRow(body,"本地处理","查词、输入预测、截图识别和离线翻译均在本机处理。");
+                    AboutRow(body,"在线服务","在线翻译会向所选服务发送原文和提示词。Edge 语音会将朗读文本发送给微软。");
                     AboutRow(body,"数据保存","翻译和语音缓存随退出清空。API 密钥由当前 Windows 账户加密保存。");
                 } else {
                     AboutRow(body,"词库","ECDICT  ·  Linwei  ·  MIT");
                     AboutRow(body,"离线翻译","OPUS-MT  ·  Jörg Tiedemann 与 Santhosh Thottingal  ·  CC BY 4.0\nArgos、CTranslate2、SentencePiece");
                     AboutRow(body,"语音与字体","edge-tts、Python、MiSans");
-                    AboutRow(body,"许可文件","见 assets、translation 和 voice 目录");
+                    AboutRow(body,"许可文件","见 assets 和已安装组件目录");
                 }
                 UI.Animate(body,OpacityProperty,.4,1,150);
             };

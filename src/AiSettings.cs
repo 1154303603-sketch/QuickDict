@@ -9,7 +9,7 @@ namespace QuickDict {
         ScrollViewer scroll;
         readonly Grid pageHost=new Grid {ClipToBounds=true};
         ScrollViewer previousPage;
-        StackPanel translationSettingsPage,aiFeaturesPage,aiModelPage,aiTranslationPage;
+        StackPanel translationSettingsPage,aiFeaturesPage,offlinePage;
         void ClearPrevious() {
             if(previousPage==null) return;
             previousPage.Content=null;
@@ -22,16 +22,17 @@ namespace QuickDict {
             ClearPrevious();
             var previous=scroll.Content;
             double offset=scroll.VerticalOffset;
+            ((SettingsScroll)scroll).StopMotion();
             scroll.Content=null;
             scroll.Content=panel;
             scroll.ScrollToTop();
             scroll.Background=UI.Base;
             if(previous==null || pageHost.ActualWidth<=0) return;
             bool back=panel==home || (panel==startupPage && (previous==shortcutPage || previous==updatePage || previous==componentPage)) ||
-                (panel==translationSettingsPage && previous==aiFeaturesPage) ||
-                (panel==aiFeaturesPage && (previous==aiTranslationPage || previous==aiModelPage));
+                (panel==translationSettingsPage && (previous==aiFeaturesPage || previous==offlinePage || previous==componentPage)) ||
+                (panel==offlinePage && previous==componentPage);
             double width=pageHost.ActualWidth;
-            var outgoing=new ScrollViewer {Content=previous,Background=UI.Base,IsHitTestVisible=false,Focusable=false,FocusVisualStyle=null,
+            var outgoing=new SettingsScroll {Content=previous,Background=UI.Base,IsHitTestVisible=false,Focusable=false,FocusVisualStyle=null,
                 VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             previousPage=outgoing;
             pageHost.Children.Add(outgoing);
@@ -66,63 +67,47 @@ namespace QuickDict {
         void BuildTranslation(StackPanel page) {
             page.Children.Add(Label("默认翻译模式"));
             var mode=new StackPanel();
-            bool local=Packs.Local,ai=prefs.AiEnabled;
-            mode.Children.Add(Segments(new[]{"本地","AI"},ai && (!local || prefs.PreferAi)?1:0,
+            bool local=Packs.Offline,ai=prefs.AiEnabled;
+            mode.Children.Add(Segments(new[]{"离线","在线"},ai && (!local || prefs.PreferAi)?1:0,
                 i=>{prefs.PreferAi=i==1;Save();},false,local?(ai?-1:1):(ai?0:-2)));
-            if(!local) mode.Children.Add(LookupHint("离线翻译可在「通用 → 组件管理」中安装。"));
-            if(!ai) mode.Children.Add(LookupHint("启用 AI 翻译并配置模型后，可选择 AI。"));
+            if(!local) mode.Children.Add(InstallLink("离线翻译组件未安装。","translation"));
+            if(!ai) mode.Children.Add(LookupHint("启用在线翻译并配置模型后，可选择在线。"));
             page.Children.Add(Card(mode));
-            var link=CategoryRow(UI.Spark,"AI 翻译","启用翻译、配置模型与提示词",ShowAiFeatures,true);
-            link.Margin=new Thickness(0,16,0,0);
-            page.Children.Add(link);
+            if(Packs.Hy){
+                page.Children.Add(Label("离线翻译"));
+                page.Children.Add(CategoryRow("M3 4 H21 V17 H3 Z M8 21 H16 M12 17 V21","离线翻译引擎","选择本地模型与设置内存释放时间",ShowOffline,true));
+            }
+            page.Children.Add(Label("在线翻译"));
+            page.Children.Add(CategoryRow(UI.Spark,"在线翻译","配置服务商、模型与提示词",ShowAiFeatures,true));
+            BuildOcr(page);
         }
         void ShowAiFeatures() {ShowAiFeatures(Save);}
         void ShowAiFeatures(Action save) {
             var page=aiFeaturesPage=new StackPanel {Margin=new Thickness(24,16,24,12)};
-            var header=PageHeader("AI 翻译",ShowTranslationSettings);
+            var header=PageHeader("在线翻译",ShowTranslationSettings);
             header.Margin=new Thickness(0,0,0,14);
             page.Children.Add(header);
             var group=new StackPanel();
             var options=new StackPanel();
             var details=OptionDetails(options,prefs.AiTranslation);
             var row=UI.Columns(-1,58);
-            UI.Add(row,UI.Text("启用 AI 翻译",15));
-            UI.Add(row,Toggle("启用 AI 翻译",()=>prefs.AiTranslation,delegate {
+            UI.Add(row,UI.Text("启用在线翻译",15));
+            UI.Add(row,Toggle("启用在线翻译",()=>prefs.AiTranslation,delegate {
                 prefs.AiTranslation=!prefs.AiTranslation;
                 RevealDetails(details,prefs.AiTranslation);
                 resized();save();
             }),1);
             group.Children.Add(row);
-            // Let the highlight extend into the card padding without moving
-            // the text or clipping its rounded ends during the reveal.
-            details.Margin=new Thickness(-LinkInset,0,-LinkInset,0);
-            AddAiLink(options,"AI 设置",OpenAiModel);
-            AddAiLink(options,"提示词",OpenPrompt);
-            group.Children.Add(details);
             page.Children.Add(Card(group));
-            page.Children.Add(LookupHint("使用 AI 时，原文和提示词将发送给所选服务商，可能产生费用。"));
+            page.Children.Add(details);
+            BuildModelForm(options);
             SwitchPage(page);
         }
-        const double LinkInset=9;
-        static void AddAiLink(StackPanel options,string title,Action open) {
-            var divider=Divider();
-            divider.Margin=new Thickness(LinkInset,9,LinkInset,9);
-            options.Children.Add(divider);
-            var line=UI.Columns(-1,18);
-            // The 16 px chevron already has 6 px of optical padding.
-            line.Margin=new Thickness(LinkInset,0,LinkInset-6,0);
-            UI.Add(line,UI.Text(title,15));
-            UI.Add(line,UI.Icon("M9 5 L16 12 L9 19",16,UI.Muted),1);
-            options.Children.Add(UI.Button(line,open,title,48,Brushes.Transparent,12,false,true));
-        }
-        void OpenPrompt() {
-            var page=aiTranslationPage=new StackPanel {Margin=new Thickness(24,16,24,12)};
-            page.Children.Add(PageHeader("提示词",ShowAiFeatures));
-            var ai=prefs.Ai;
+        TextBox AddPrompt(StackPanel page,AiOptions ai) {
             var prompt=Field("翻译提示词");
             prompt.TextWrapping=TextWrapping.Wrap;prompt.AcceptsReturn=true;
             prompt.VerticalContentAlignment=VerticalAlignment.Top;
-            prompt.MaxLength=2048;prompt.Height=164;prompt.FontSize=14;prompt.Text=ai.Prompt;
+            prompt.MaxLength=2048;prompt.Height=112;prompt.FontSize=14;prompt.Text=ai.Prompt;
             prompt.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
             prompt.Background=UI.Paper;
             var line=UI.Columns(-1,72);
@@ -133,18 +118,9 @@ namespace QuickDict {
             UI.Add(line,UI.Button(resetLabel,()=>prompt.Text=AiOptions.DefaultPrompt,"恢复默认提示词",36),1);
             page.Children.Add(line);
             var paper=Card(prompt);paper.Padding=new Thickness(8,4,8,4);page.Children.Add(paper);
-            var note=UI.Text("",13,UI.Muted);
-            prompt.TextChanged+=delegate {note.Text="";};
-            page.Children.Add(AiFooter(note,"保存提示词",delegate {
-                var error=ai.SavePrompt(prompt.Text);
-                if(error==null) prompt.Text=ai.Prompt;
-                note.Text=error??"提示词已保存";
-            }));
-            SwitchPage(page);
+            return prompt;
         }
-        void OpenAiModel() {
-            var page=aiModelPage=new StackPanel {Margin=new Thickness(24,12,24,8)};
-            page.Children.Add(PageHeader("AI 设置",ShowAiFeatures));
+        void BuildModelForm(StackPanel page) {
             page.Children.Add(Label("服务商"));
             var ai=prefs.Ai;
             int index=ai.Index;
@@ -187,17 +163,21 @@ namespace QuickDict {
             note.TextTrimming=TextTrimming.None;
             note.Margin=new Thickness(4,6,4,14);
             page.Children.Add(note);
+            var prompt=AddPrompt(page,ai);
             var actions=UI.Columns(-1,12,-1);
+            actions.Margin=new Thickness(0,12,0,0);
             var save=UI.Button(Center("保存设置",14,UI.Paper,true),delegate {
                 string error=ai.SaveModel(index,url.Text,model.Text,password.Password,forget);
                 if(error!=null) {note.Text=error;return;}
-                choose(index);resized();
+                error=ai.SavePrompt(prompt.Text);
+                if(error!=null){note.Text="模型已保存，"+error;resized();return;}
+                prompt.Text=ai.Prompt;choose(index);resized();
                 note.Text=ai.Ready?"已保存 · "+AiOptions.Names[index]:"已保存，填写密钥后可用";
             },"保存设置",46,UI.Ink,14,false,true);
             var test=UI.Button(Center("测试连接",14,UI.Ink,true),delegate{},"测试连接",46,UI.Paper,14,true,true);
             test.Click+=async delegate {
-                if(!ai.Ready || ai.Index!=index || ai.Address(index)!=url.Text || ai.Models[index]!=model.Text || password.Password.Length>0 || forget){
-                    note.Text="请先保存模型和密钥";return;
+                if(!ai.Ready || ai.Index!=index || ai.Address(index)!=url.Text || ai.Models[index]!=model.Text || password.Password.Length>0 || forget || prompt.Text!=ai.Prompt){
+                    note.Text="请先保存设置";return;
                 }
                 test.IsEnabled=false;note.Text="正在测试连接…";
                 try {
@@ -212,22 +192,11 @@ namespace QuickDict {
             UI.Add(actions,test);
             UI.Add(actions,save,2);
             page.Children.Add(actions);
-            var cost=UI.Text("测试会向已保存的模型发送 Hello 和当前提示词，可能产生费用。",12,UI.Muted);
+            var cost=UI.Text("在线翻译会发送原文和提示词。测试连接会发送 Hello 和提示词，可能产生费用。",12,UI.Muted);
             cost.Margin=new Thickness(4,12,4,0);
             cost.TextWrapping=TextWrapping.Wrap;
             page.Children.Add(cost);
             choose(index);
-            SwitchPage(page);
-        }
-        static Grid AiFooter(TextBlock note,string label,Action save) {
-            var footer=UI.Columns(-1,100);
-            footer.Margin=new Thickness(2,8,0,0);
-            note.TextWrapping=TextWrapping.Wrap;note.Margin=new Thickness(0,0,8,0);
-            UI.Add(footer,note);
-            var caption=UI.Text(label,14,UI.Paper,true);
-            caption.HorizontalAlignment=HorizontalAlignment.Center;
-            UI.Add(footer,UI.Button(caption,save,label,44,UI.Ink,13),1);
-            return footer;
         }
     }
 }

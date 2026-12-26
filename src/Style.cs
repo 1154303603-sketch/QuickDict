@@ -24,7 +24,7 @@ namespace QuickDict {
         public static SolidColorBrush Ink = new SolidColorBrush(), Muted = new SolidColorBrush(),
             Paper = new SolidColorBrush(), Base = new SolidColorBrush(), Line = new SolidColorBrush(),
             Hover = new SolidColorBrush(), Selected = new SolidColorBrush(),
-            TabTrack = new SolidColorBrush(), TabFace = new SolidColorBrush();
+            Link = new SolidColorBrush(), TabTrack = new SolidColorBrush(), TabFace = new SolidColorBrush();
         public static bool Dark;
         static bool initialized;
         public static void Theme(int mode) {
@@ -32,10 +32,10 @@ namespace QuickDict {
                 @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
                 "AppsUseLightTheme", 1) ?? 1) == 0);
             string[] colors = Dark ?
-                new [] {"F6F6F6","AEAEAF","252526","19191A","39393B","424244","555557","28282A","434345"} :
-                new [] {"1B1B1D","707073","FFFFFF","F4F4F5","E6E6E8","ECECEE","DFDFE2","E6E6E9","FFFFFF"};
+                new [] {"F6F6F6","AEAEAF","252526","19191A","39393B","424244","555557","61ACFF","28282A","434345"} :
+                new [] {"1B1B1D","707073","FFFFFF","F4F4F5","E6E6E8","ECECEE","DFDFE2","0066CC","E6E6E9","FFFFFF"};
             int i = 0;
-            foreach (var brush in new [] { Ink,Muted,Paper,Base,Line,Hover,Selected,TabTrack,TabFace }) {
+            foreach (var brush in new [] { Ink,Muted,Paper,Base,Line,Hover,Selected,Link,TabTrack,TabFace }) {
                 Color c = (Color)ColorConverter.ConvertFromString("#" + colors[i++]);
                 Color from = brush.Color;
                 brush.Color = c;

@@ -48,7 +48,7 @@ namespace QuickDict {
             Tests.Pump(210);
             Tests.Render((Border)Content,Width,Height,"home-"+suffix);
             CheckFrame(1);CheckFrame(1.25);CheckFrame(1.5);
-            Tests.Check(home.Children.Count==5 && scroll.ScrollableHeight==0,"four settings categories fit");
+            Tests.Check(home.Children.Count==7 && scroll.ScrollableHeight==0,"six settings categories fit");
             for(int i=1;i<home.Children.Count;i++) {
                 var row=(Grid)((Button)home.Children[i]).Content;
                 var icon=(Border)row.Children[0];
@@ -62,12 +62,12 @@ namespace QuickDict {
                 Tests.Check(row.Margin.Left==row.Margin.Right,"equal row insets");
             }
             Tests.Check(feedback.Text=="","no footer label");
-            Tests.FindButton(home,"查词、翻译与朗读设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.FindButton(home,"查词设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Tests.Pump(370);
             Tests.Render((Border)Content,Width,Height,"lookup-settings-"+suffix);
-            Tests.Check(scroll.ScrollableWidth==0 && scroll.ScrollableHeight==0,"lookup page fits");
+            Tests.Check(scroll.ScrollableWidth==0 && Tests.FindButton(translationSettingsPage,"启用截图识别")==null,"OCR not on lookup page");
             int saved=0;
-            var lookup=(StackPanel)translationSettingsPage.Children[2];
+            var lookup=(StackPanel)translationSettingsPage.Children[1];
             lookup.Children.RemoveAt(lookup.Children.Count-1);
             var card=DirectTranslationCard(()=>saved++);
             lookup.Children.Add(card);
@@ -123,10 +123,10 @@ namespace QuickDict {
             Action<int> rebind=value=>{prefs.Shortcut=value;RefreshShortcut(null);};
             ShowShortcuts(rebind);Tests.Pump(355);
             Tests.Render((Border)Content,Width,Height,"shortcut-"+suffix);
-            Tests.Check(scroll.ScrollableWidth==0 && scroll.ScrollableHeight==0 && scroll.Content==shortcutPage,
+            Tests.Check(scroll.ScrollableWidth==0 && scroll.Content==shortcutPage,
                 "shortcut settings fit their own page");
             Tests.Check(prefs.Shortcut==LookupShortcut.Initial && !prefs.UseFixedLookup &&
-                shortcutPage.Children.Count==4,"default Alt P opens from orb");
+                shortcutPage.Children.Count==6 && ocrKeyLabel.Text=="Alt + O","default Alt P opens from orb");
             Tests.Check(!keyStatus.IsEnabled && keyLabel.Text=="Alt + P","normal shortcut indicator");
             RefreshShortcut(LookupShortcut.Conflict,0x779);
             Tests.Check(keyStatus.IsEnabled && keyLabel.Text==LookupShortcut.Label(0x779),"conflict marked");
@@ -182,55 +182,48 @@ namespace QuickDict {
             orbToggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(290);
             Tests.Check(prefs.ShowOrb && panel.Children[1].Visibility==Visibility.Visible,"restore size");
             ShowHome();Tests.Pump(350);
-            Tests.FindButton(home,"查词、翻译与朗读设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
-            Tests.FindButton(translationSettingsPage,"朗读").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(240);
+            Tests.FindButton(home,"朗读设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(240);
             Tests.Render((Border)Content,Width,Height,"voice-"+suffix);
             Tests.Check(languageTab==2 && Tests.FindButton(translationSettingsPage,"Edge 语音")!=null && scroll.ScrollableWidth==0,"voice tab");
-            Tests.FindButton(translationSettingsPage,"翻译").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(240);
+            ShowHome();Tests.Pump(320);
+            Tests.FindButton(home,"翻译设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(380);
             Tests.Render((Border)Content,Width,Height,"ai-features-"+suffix);
-            Tests.Check(scroll.Content==translationSettingsPage && Tests.FindButton(translationSettingsPage,"启用 AI 翻译")==null,"translation menu");
-            Tests.FindButton(translationSettingsPage,"AI 翻译").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(Tests.FindButton(translationSettingsPage,"启用截图识别")!=null,"OCR in translation");
+            scroll.ScrollToEnd();Tests.Pump(260);
+            Tests.Render((Border)Content,Width,Height,"ocr-settings-"+suffix);
+            Tests.Check(scroll.ScrollableWidth==0,"no horizontal overflow");
+            scroll.ScrollToTop();Tests.Pump(120);
+            Tests.Check(scroll.Content==translationSettingsPage && Tests.FindButton(translationSettingsPage,"启用在线翻译")==null,"translation menu");
+            Tests.FindButton(translationSettingsPage,"在线翻译").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Check(scroll.Content==aiFeaturesPage,"AI category");
             ShowAiFeatures(delegate{});Tests.Pump(350);
-            var useAi=Tests.FindButton(aiFeaturesPage,"启用 AI 翻译");
+            var useAi=Tests.FindButton(aiFeaturesPage,"启用在线翻译");
             Tests.Check(!prefs.AiTranslation && !prefs.AiEnabled,"translation off by default");
             useAi.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(270);
             Tests.Check(!prefs.AiEnabled && prefs.AiTranslation,"unconfigured model remains disabled");
             Tests.Render((Border)Content,Width,Height,"ai-enabled-"+suffix);
-            foreach(var title in new[]{"AI 设置","提示词"}) {
-                var entry=Tests.FindButton(aiFeaturesPage,title);
-                var row=(Grid)entry.Content;
-                var label=(TextBlock)row.Children[0];
-                var before=label.TranslatePoint(new Point(),aiFeaturesPage);
-                entry.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=MouseEnterEvent});
-                Tests.Render((Border)Content,Width,Height,"ai-hover-"+(title=="提示词"?"prompt-":"settings-")+suffix);
-                var pos=label.TranslatePoint(new Point(),entry);
-                Tests.Check(entry.Background==UI.Hover && Math.Abs(pos.X-9)<1 &&
-                    before==label.TranslatePoint(new Point(),aiFeaturesPage),"aligned AI link hover");
-                entry.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=MouseLeaveEvent});
-            }
-            Tests.FindButton(aiFeaturesPage,"AI 设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
-            Tests.Render((Border)Content,Width,Height,"ai-model-"+suffix);
-            Tests.Check(scroll.Content==aiModelPage && scroll.ScrollableHeight==0,"AI model settings page");
-            Tests.FindButton(aiModelPage,"自定义").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.Check(Tests.FindButton(aiFeaturesPage,"恢复默认提示词")!=null && scroll.ScrollableWidth==0,"inline prompt");
+            Tests.FindButton(aiFeaturesPage,"自定义").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Tests.Pump(220);
-            var test=Tests.FindButton(aiModelPage,"测试连接");
-            var save=Tests.FindButton(aiModelPage,"保存设置");
+            var test=Tests.FindButton(aiFeaturesPage,"测试连接");
+            var save=Tests.FindButton(aiFeaturesPage,"保存设置");
             test.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=MouseEnterEvent});
             Tests.Render((Border)Content,Width,Height,"ai-test-hover-"+suffix);
-            var l=test.TranslatePoint(new Point(),aiModelPage);
-            var r=save.TranslatePoint(new Point(),aiModelPage);
+            var l=test.TranslatePoint(new Point(),aiFeaturesPage);
+            var r=save.TranslatePoint(new Point(),aiFeaturesPage);
             Tests.Check(test.Background==UI.Hover && l.Y==r.Y && Math.Abs(r.X-l.X-test.ActualWidth-12)<1 &&
-                test.ActualHeight==save.ActualHeight && scroll.ScrollableHeight==0,"model actions align");
-            ShowAiFeatures(delegate{});Tests.Pump(350);
-            Tests.FindButton(aiFeaturesPage,"提示词").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
-            Tests.Check(scroll.Content==aiTranslationPage && scroll.ScrollableHeight==0,"prompt page fits");
+                test.ActualHeight==save.ActualHeight && scroll.ScrollableWidth==0,"model actions align");
+            scroll.ScrollToEnd();Tests.Pump(160);
             Tests.Render((Border)Content,Width,Height,"save-"+suffix);
-            ((Button)((Grid)aiTranslationPage.Children[0]).Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Tests.Pump(345);
-            Tests.Check(scroll.Content==aiFeaturesPage && Tests.FindButton(aiFeaturesPage,"AI 设置")!=null,"AI back navigation");
             Tests.FindButton(aiFeaturesPage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Check(scroll.Content==translationSettingsPage,"AI returns to translation settings");
+            Tests.Check(Tests.FindButton(translationSettingsPage,"离线翻译引擎")==null && !prefs.HyPreload && !prefs.UseHy,"absent model hidden");
+            Tests.FindButton(translationSettingsPage,"安装离线翻译 · OPUS-MT").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(scroll.Content==componentPage && componentFocus=="translation" && !jobs.Active,"install opens components without downloading");
+            Tests.Render((Border)Content,Width,Height,"install-"+suffix);
+            Tests.Check(scroll.VerticalOffset==0,"installation target starts in view");
+            ReturnFromComponents();Tests.Pump(350);
+            Tests.Check(scroll.Content==translationSettingsPage,"back to translation");
             Close();
         }
     }
@@ -258,6 +251,12 @@ namespace QuickDict {
             fixedBar.input.Text="tru";Tests.Pump(370);
             Tests.Check(fixedBar.choices.Count>0 && fixedBar.choices[0].Word=="true","fixed predictions");
             Tests.Render(fixedBar.stage,Width,Height,"fixed");
+            fixedBar.Fold();
+            prefs.SelectionLookup=false;
+            SummonText("Please translate",false,true);Tests.Pump(370);
+            Tests.Check(fixedBar.live && fixedBar.input.SelectedText=="Please translate" && fixedBar.choices.Count==0 &&
+                fixedBar.aiJob==null && fixedBar.translating==null && fixedBar.offlineText==null && !fixedBar.IsVisible,"OCR enters translation, selected and unsent");
+            prefs.SelectionLookup=true;
             fixedBar.Fold();prefs.LookupX=750;prefs.LookupY=900;Summon();
             Tests.Check(fixedBar.layout.Up && fixedBar.input.Text=="" && !fixedBar.moving,"custom position immediate reopen");
             fixedBar.Fold();

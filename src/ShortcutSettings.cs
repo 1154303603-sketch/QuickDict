@@ -21,6 +21,7 @@ namespace QuickDict {
             page.Children.Add(PageHeader("快捷键设置",ShowStartup));
             AddShortcutCard(page,change);
             AddLocationCard(page);
+            if(prefs.OcrEnabled)AddOcrShortcut(page);
             shortcutPage=page;
             SwitchPage(page);
         }
@@ -39,7 +40,7 @@ namespace QuickDict {
             keyStatus.MouseLeave+=delegate {keyHint.Text=shortcutHint;};
             UI.Add(keys,keyStatus,1);
             UI.Add(keys,UI.Box(UI.Base,12,UI.Button(keyLabel,delegate {
-                recording=!recording;
+                EndOcrRecording();recording=!recording;
                 RefreshShortcut(null);
             },"录制唤出快捷键")),2);
             var reset=UI.Text("恢复默认",13,UI.Muted);
@@ -149,11 +150,12 @@ namespace QuickDict {
             RefreshShortcut(error,error==LookupShortcut.Conflict?(int?)value:null);
         }
         void EndRecording() {
+            EndOcrRecording();
             if(!recording) return;
             recording=false;RefreshShortcut(null);
         }
         public bool FinishCurrentShortcut() {
-            if(!recording) return false;
+            if(!recording && !recordOcr) return false;
             EndRecording();
             return true;
         }

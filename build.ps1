@@ -32,7 +32,7 @@ if ((Test-Path $runtime) -and (Test-Path bin\voice\python.exe)) {
     Copy-Item $runtime bin\voice\msvcp140.dll -Force
 }
 $flags = @('/nologo','/optimize+','/platform:x64','/codepage:65001',"/lib:$net\WPF",'/r:WindowsBase.dll,UIAutomationClient.dll,UIAutomationTypes.dll,PresentationCore.dll,PresentationFramework.dll,System.Xaml.dll,System.Speech.dll,System.Security.dll,System.Net.Http.dll,System.Web.Extensions.dll,System.Windows.Forms.dll,System.Drawing.dll,System.IO.Compression.dll,Microsoft.CSharp.dll')
-$flags += @("/lib:$env:WINDIR\System32\WinMetadata",'/r:Windows.Data.winmd,Windows.UI.winmd,System.Runtime.InteropServices.WindowsRuntime.dll,Windows.Foundation.winmd,Windows.Graphics.winmd,Windows.System.winmd,System.Runtime.WindowsRuntime.dll,System.Numerics.Vectors.dll,System.Runtime.dll,System.Numerics.dll')
+$flags += @("/lib:$env:WINDIR\System32\WinMetadata",'/r:Windows.Data.winmd,Windows.Media.winmd,Windows.Globalization.winmd,Windows.Storage.winmd,Windows.UI.winmd,System.Runtime.InteropServices.WindowsRuntime.dll,Windows.Foundation.winmd,Windows.Graphics.winmd,Windows.System.winmd,System.Runtime.WindowsRuntime.dll,System.Numerics.Vectors.dll,System.Runtime.dll,System.Numerics.dll')
 & "$net\csc.exe" @flags /target:winexe /win32icon:assets\QuickDict.ico /win32manifest:app.manifest /out:bin\QuickDict.exe src\*.cs
 if ($LASTEXITCODE) {throw "Compilation failed"}
 if ($Test) {

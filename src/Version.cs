@@ -10,7 +10,7 @@ using System.IO;
 
 namespace QuickDict {
     static class Release {
-        public const string Numeric="1.7.6";
+        public const string Numeric="1.8.0";
         public const string Version=Numeric; // For a hotfix use Numeric + "-fix1".
     }
 

@@ -137,7 +137,7 @@ namespace QuickDict {
                 var obj=json.DeserializeObject(payload) as Dictionary<string,object>;
                 if(obj==null) return "";
                 object error;
-                if(obj.TryGetValue("error",out error) && error!=null) throw new AiFailure("AI 服务返回错误");
+                if(obj.TryGetValue("error",out error) && error!=null) throw new AiFailure("在线服务返回错误");
                 object choices;
                 if(!obj.TryGetValue("choices",out choices)) return "";
                 var list=choices as object[];
@@ -168,7 +168,7 @@ namespace QuickDict {
                     if(payload=="[DONE]") break;
                     if(payload.Length==0) continue;
                     all.Append(DeltaText(payload,json));
-                    if(all.Length>16384) throw new AiFailure("AI 译文过长");
+                    if(all.Length>16384) throw new AiFailure("在线译文过长");
                 }
             }
             return all.ToString().Trim();
@@ -202,7 +202,7 @@ namespace QuickDict {
             return result;
         }
         public async Task<string> Translate(AiOptions options,string text,bool chinese,CancellationToken token) {
-            if(!options.Ready) throw new AiFailure("请在托盘设置中配置 AI 翻译");
+            if(!options.Ready) throw new AiFailure("请在托盘设置中配置 在线翻译");
             Uri url=AiOptions.Endpoint(options.Address(options.Index));
             var json=new JavaScriptSerializer {MaxJsonLength=262144,RecursionLimit=24};
             string target=chinese?"简体中文":"英语";
@@ -221,7 +221,7 @@ namespace QuickDict {
                     if(!response.IsSuccessStatusCode) {
                         int code=(int)response.StatusCode;
                         throw new AiFailure(code==401||code==403?"请检查 API 密钥和模型权限":
-                            code==429?"AI 请求受限，请稍后重试":"AI 服务请求失败 ("+code+")");
+                            code==429?"在线请求受限，请稍后重试":"在线服务请求失败 ("+code+")");
                     }
                     var raw=await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                     token.ThrowIfCancellationRequested();
@@ -289,7 +289,7 @@ namespace QuickDict {
             if(!prefs.AiEnabled || !live || aiJob!=null || text!=input.Text.Trim() || text!=armedText || !expanded) return;
             if(!prefs.Ai.Ready) {
                 if(offlineText==null) armedText=null;
-                Status("请在「查词、翻译与朗读 → 翻译 → AI 翻译」中配置模型");return;
+                Status("请在「翻译 → 在线翻译」中配置模型");return;
             }
             int id=++generation;
             bool chinese=Sentence.Language(text)=="en_zh";
@@ -306,9 +306,9 @@ namespace QuickDict {
                 AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate});
             using(var job=new CancellationTokenSource()) {
                 aiJob=job;
-                if(!showingAi && offlineText==null) ShowTranslation(Message("AI 翻译中…"));
+                if(!showingAi && offlineText==null) ShowTranslation(Message("在线翻译中…"));
                 speaker.Stop();
-                Status("AI 翻译中…");
+                Status("在线翻译中…");
                 messageTimer.Stop();
                 try {
                     var result=await aiClient.Translate(prefs.Ai,text,chinese,job.Token);
@@ -323,7 +323,7 @@ namespace QuickDict {
                 } catch(Exception ex) {
                     if(id==generation && !job.IsCancellationRequested && expanded && !closed) {
                         if(!showingAi && offlineText==null) {armedText=null;ShowTranslation(ManualActions());}
-                        Status(ex is AiFailure?ex.Message:ex is OperationCanceledException?"AI 翻译超时":"AI 翻译失败，请检查连接及配置");
+                        Status(ex is AiFailure?ex.Message:ex is OperationCanceledException?"在线翻译超时":"在线翻译失败，请检查连接及配置");
                     }
                 } finally {
                     if(job==aiJob) aiJob=null;

@@ -25,7 +25,8 @@ namespace QuickDict {
         StackPanel home, appearancePage, startupPage, shortcutPage;
         bool dismissing;
 
-        public Settings(Preferences preferences, Action changeSize, Action pauseSampling,LookupShortcut shortcut=null) {
+        public Settings(Preferences preferences, Action changeSize, Action pauseSampling,LookupShortcut shortcut=null,LookupShortcut capture=null) {
+            ocrShortcut=capture;
             lookupShortcut=shortcut;
             prefs=preferences; resized=changeSize; deferLighting=pauseSampling;
             Title="QuickDict 设置"; Icon=UI.Logo;
@@ -35,11 +36,12 @@ namespace QuickDict {
             WindowStartupLocation=WindowStartupLocation.CenterScreen;
             UseLayoutRounding=true;
 
-            scroll=new ScrollViewer {Focusable=false,FocusVisualStyle=null,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,
+            scroll=new SettingsScroll {Focusable=false,FocusVisualStyle=null,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,
                 HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,PanningMode=PanningMode.VerticalOnly};
             var shell=new Grid();
             shell.RowDefinitions.Add(new RowDefinition {Height=new GridLength(1,GridUnitType.Star)});
             shell.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
+            pageHost.Background=UI.Base;
             pageHost.Children.Add(scroll);
             pageHost.SizeChanged+=delegate {
                 // Keep the sliding page's background off the antialiased rim,
@@ -62,12 +64,13 @@ namespace QuickDict {
             };
             PreviewKeyDown+=delegate(object s,KeyEventArgs e){
                 if(drawer!=null){if(e.Key==Key.Escape)HideDrawer(null);e.Handled=true;return;}
+                if(recordOcr) {CaptureOcr(e);return;}
                 if(recording) {CaptureShortcut(e);return;}
                 if(e.Key!=Key.Escape) return;
                 if(scroll.Content==home) Dismiss();
-                else if(scroll.Content==shortcutPage || scroll.Content==updatePage || scroll.Content==componentPage) ShowStartup();
-                else if(scroll.Content==aiFeaturesPage) ShowTranslationSettings();
-                else if(scroll.Content==aiTranslationPage || scroll.Content==aiModelPage) ShowAiFeatures();
+                else if(scroll.Content==shortcutPage || scroll.Content==updatePage ) ShowStartup();
+                else if(scroll.Content==componentPage) ReturnFromComponents();
+                else if(scroll.Content==aiFeaturesPage || scroll.Content==offlinePage) ShowTranslationSettings();
                 else ShowHome();
             };
             Deactivated+=delegate {EndRecording();};
@@ -85,7 +88,9 @@ namespace QuickDict {
             top.Children.Add(header);top.Children.Add(homeTasks);page.Children.Add(top);
             BuildHomeTasks();
             page.Children.Add(CategoryRow(UI.Appearance,"外观","主题、悬浮按钮、查词窗口长度与缩放",ShowAppearance));
-            page.Children.Add(CategoryRow(UI.Search,"查词、翻译与朗读","查词辅助、翻译模式与朗读语音",ShowLookup));
+            page.Children.Add(CategoryRow(UI.Search,"查词","拼写纠错、划词与直接翻译",ShowLookup));
+            page.Children.Add(CategoryRow("M3 5 H15 M9 3 V5 M13 5 Q12 13 4 17 M6 8 Q8 13 12 15 M12 21 L17 9 L22 21 M14 17 H20","翻译","翻译方式、截图识别与在线服务",ShowTranslationSettings));
+            page.Children.Add(CategoryRow(UI.Sound,"朗读","朗读方式与语音设置",()=>ShowLanguage(2)));
             page.Children.Add(CategoryRow(UI.Tune,"通用","运行与显示、系统与快捷键",ShowStartup));
             page.Children.Add(CategoryRow("M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 M12 11 V17 M12 7 V7.3",
                 "关于 QuickDict","版本信息、使用技巧与开源致谢",ShowAbout));
@@ -106,20 +111,13 @@ namespace QuickDict {
         void ShowTranslationSettings(){ShowLanguage(1);}
         void ShowLanguage(int selected) {
             var page=translationSettingsPage=new StackPanel {Margin=new Thickness(24,16,24,6)};
-            page.Children.Add(PageHeader("查词、翻译与朗读",ShowHome));
+            languageTab=selected;
+            page.Children.Add(PageHeader(new[]{"查词","翻译","朗读"}[selected],ShowHome));
             var body=new StackPanel();
-            Action<int> select=index=>{
-                languageTab=index;body.Children.Clear();
-                if(index==0)BuildLookup(body);
-                else if(index==1)BuildTranslation(body);
-                else BuildVoice(body);
-                UI.Animate(body,OpacityProperty,.45,1,150);
-            };
-            var tabs=Segments(new[]{"查词","翻译","朗读"},selected,select,false);
-            tabs.Margin=new Thickness(0,8,0,0);
-            page.Children.Add(tabs);
             page.Children.Add(body);
-            select(selected);
+            if(selected==0)BuildLookup(body);
+            else if(selected==1)BuildTranslation(body);
+            else BuildVoice(body);
             SwitchPage(page);
         }
         void BuildLookup(StackPanel page) {
@@ -282,7 +280,8 @@ namespace QuickDict {
                 delegate(int i){prefs.Online=i==1;Hint();Save();},false,Packs.Voice?-1:1));
             voiceHint=UI.Text("",12,UI.Muted);voiceHint.TextWrapping=TextWrapping.Wrap;
             Hint(); voiceHint.Margin=new Thickness(0,10,0,1);
-            sound.Children.Add(voiceHint);
+            if(Packs.Voice)sound.Children.Add(voiceHint);
+            else sound.Children.Add(InstallLink("Edge 在线语音组件未安装。","voice"));
             var note=UI.Text("仅英文词条、英文原文和英文译文支持朗读，中文不提供发音。",12,UI.Muted);
             note.TextWrapping=TextWrapping.Wrap; note.Margin=new Thickness(0,8,0,1);
             sound.Children.Add(note);
@@ -327,7 +326,7 @@ namespace QuickDict {
             UI.Animate(this,OpacityProperty,Opacity,0,135,Close);
         }
         void Save() {if (!prefs.Save()) feedback.Text="设置保存失败，请检查权限";}
-        void Hint() {voiceHint.Text=!Packs.Voice?"安装在线语音组件后可使用 Edge 语音。":prefs.Online?"点击英文词条喇叭时，会将朗读内容发送给微软在线合成。":"使用本机已安装的英文语音，无需联网。";}
+        void Hint() {voiceHint.Text=prefs.Online?"点击英文词条喇叭时，会将朗读内容发送给微软在线合成。":"使用本机已安装的英文语音，无需联网。";}
         internal static TextBlock Label(string text) {
             var label=UI.Text(text,14,UI.Muted,true);
             label.Margin=new Thickness(4,16,0,8);

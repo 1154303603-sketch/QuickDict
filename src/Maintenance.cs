@@ -49,6 +49,7 @@ namespace QuickDict {
             string prefix=Path.Combine(root,"assets","installed",k);
             if(k!="base" && !File.Exists(prefix+".json") && !Packs.Present(root,k))return;
             Bundle b=Packs.Receipt(root,k);
+            if(b.Index.asset!=null && b.Index.asset.Valid(root,System.Threading.CancellationToken.None))File.Delete(Path.Combine(root,b.Index.asset.Relative));
             foreach(var f in b.Index.files) {
                 UpdateInstall.CheckParents(root,f.path);
                 string path=Path.Combine(root,f.path);
@@ -65,7 +66,7 @@ namespace QuickDict {
                 string root=Registered;
                 if(String.IsNullOrEmpty(root)||Running(root)||UpdatePackage.Digest(Program(root))!=UpdatePackage.Digest(System.Reflection.Assembly.GetExecutingAssembly().Location))return 2;
                 Packs.Receipt(root,"base");
-                foreach(var k in new[]{"translation","voice","runtime","base"})RemoveFiles(root,k);
+                foreach(var k in new[]{"hy","ocr","translation","voice","runtime","base"})RemoveFiles(root,k);
                 using(var key=Registry.CurrentUser.CreateSubKey(Startup))
                     if(String.Equals((string)key.GetValue("QuickDict"),"\""+Program(root)+"\"",StringComparison.OrdinalIgnoreCase))key.DeleteValue("QuickDict",false);
                 if(Desktop){

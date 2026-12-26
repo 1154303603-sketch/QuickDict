@@ -17,8 +17,10 @@ namespace QuickDict {
         readonly HwndSource source;
         readonly Action summon;
         int current,slot;
+        readonly int firstSlot;
         public bool Active {get{return slot!=0;}}
-        public LookupShortcut(Window window,int initial,Action action) {
+        public LookupShortcut(Window window,int initial,Action action,int firstId=0x5144) {
+            firstSlot=firstId;
             source=HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle());
             summon=action;
             source.AddHook(OnMessage);
@@ -46,7 +48,7 @@ namespace QuickDict {
             int fresh=0;
             if((next&Enabled)!=0) {
                 // Reserve the replacement before releasing the working shortcut.
-                fresh=slot==0x5144?0x5145:0x5144;
+                fresh=slot==firstSlot?firstSlot+1:firstSlot;
                 if(!RegisterHotKey(source.Handle,fresh,((next>>8)&15)|NoRepeat,next&255)) {
                     // On re-enable keep the editor available even when the saved key is busy.
                     // Never replace a working binding on a conflict.
