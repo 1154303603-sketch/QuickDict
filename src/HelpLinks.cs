@@ -9,6 +9,8 @@ namespace QuickDict {
         const string Docs=Site+"docs/";
         const string ApiGuide=Docs+"guide/ai.html#申请-api-key";
         const string TransferGuide=Docs+"guide/update.html#transfer";
+        const string OcrGuide=Docs+"guide/ocr.html";
+        const string EngineGuide=Docs+"guide/engines.html";
         const string VoiceGuide=Docs+"guide/voice.html";
         Button HelpLink(string title,string url,double height=34){
             var content=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,

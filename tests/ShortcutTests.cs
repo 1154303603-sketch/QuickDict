@@ -211,6 +211,7 @@ namespace QuickDict {
             Tests.FindButton(translationSettingsPage,"截图识别").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(360);
             Tests.Check(scroll.Content==ocrPage && Tests.FindButton(ocrPage,"启用截图识别")!=null &&
                 Tests.FindButton(ocrPage,"长按/右键悬浮按钮")!=null,"OCR gesture control");
+            Tests.Check((Uri)Tests.FindButton(ocrPage,"截图识别指南").Tag==new Uri(Docs+"guide/ocr.html"),"OCR guide destination");
             Tests.Render((Border)Content,Width,Height,"ocr-settings-"+suffix);
             Tests.Check(scroll.ScrollableWidth==0 && Tests.FindButton(ocrPage,"Windows OCR").IsEnabled &&
                 !Tests.FindButton(ocrPage,"RapidOCR").IsEnabled,"only available OCR engines enabled");
@@ -269,6 +270,7 @@ namespace QuickDict {
             Tests.Check(scroll.Content==offlinePage && !prefs.HyPreload && !prefs.UseHy && scroll.ScrollableWidth==0 &&
                 !Tests.FindButton(offlinePage,"OPUS-MT").IsEnabled && !Tests.FindButton(offlinePage,"Hy 1.5").IsEnabled &&
                 !Tests.FindButton(offlinePage,"启动时预加载").IsVisible,"absent model listed but disabled");
+            Tests.Check((Uri)Tests.FindButton(offlinePage,"引擎选择指南").Tag==new Uri(Docs+"guide/engines.html"),"engine guide destination");
             Tests.Render((Border)Content,Width,Height,"offline-"+suffix);
             Tests.FindButton(offlinePage,"安装离线翻译 · Hy 1.5").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Check(scroll.Content==componentPage && componentFocus=="hy" && !jobs.Active,"model link targets Hunyuan without downloading");

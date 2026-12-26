@@ -59,7 +59,7 @@ namespace QuickDict {
         void ShowOffline(){
             var page=offlinePage=new StackPanel{Margin=new Thickness(24,16,24,12)};
             page.Children.Add(PageHeader("离线翻译引擎",ShowTranslationSettings));
-            page.Children.Add(Label("默认翻译引擎"));
+            page.Children.Add(HelpHeading("默认翻译引擎","引擎选择指南",EngineGuide));
             var options=new StackPanel();
             bool useHy=prefs.PreferHy;
             var reveal=OptionDetails(options,useHy);
@@ -104,7 +104,7 @@ namespace QuickDict {
             gestures.Children.Add(Divider());
             gestures.Children.Add(ShortcutEditor(true));
             more.Children.Add(Card(gestures));
-            more.Children.Add(Label("文字识别引擎"));
+            more.Children.Add(HelpHeading("文字识别引擎","截图识别指南",OcrGuide));
             ocrEngines=new Border();
             more.Children.Add(ocrEngines);
             RefreshOcrEngines();
