@@ -10,7 +10,48 @@ namespace QuickDict {
         static extern uint GetMenuItemID(IntPtr menu,int index);
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern int GetMenuItemCount(IntPtr menu);
+        [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SendMessageW")]
+        static extern IntPtr MeasureMenuRow(IntPtr window,int message,IntPtr w,ref TrayMenu.Measure data);
+        [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SendMessageW")]
+        static extern IntPtr DrawMenuRow(IntPtr window,int message,IntPtr w,ref TrayMenu.Draw data);
+        static void TestTrayPalette(bool dark){
+            using(var items=TrayMenu.Create(true,delegate{},delegate{},delegate{}))
+            using(var owner=new TrayMenu.Owner(items,dark,false)){
+                uint id=GetMenuItemID(items.Handle,0);
+                var size=new TrayMenu.Measure{Type=1,Id=id};
+                Tests.Check(items.MenuItems[0].OwnerDraw && MeasureMenuRow(owner.Handle,0x2c,IntPtr.Zero,ref size)!=IntPtr.Zero &&
+                    size.Width>40 && size.Height>=18,"native menu measurement");
+                using(var canvas=new System.Drawing.Bitmap((int)size.Width,(int)size.Height*2))
+                using(var g=System.Drawing.Graphics.FromImage(canvas)){
+                    for(int i=0;i<2;i++){
+                        var dc=g.GetHdc();
+                        try{
+                            var row=new TrayMenu.Draw{Type=1,Id=id,Menu=items.Handle,Dc=dc,Right=canvas.Width,
+                                Top=(int)size.Height*i,Bottom=(int)size.Height*(i+1),State=(uint)i};
+                            Tests.Check(DrawMenuRow(owner.Handle,0x2b,IntPtr.Zero,ref row)!=IntPtr.Zero,"draw tray menu row offscreen");
+                        }finally{g.ReleaseHdc(dc);}
+                    }
+                    Tests.Check(canvas.GetPixel(1,1).R==(dark?37:255) && canvas.GetPixel(1,canvas.Height-2).R==(dark?66:236),
+                        "tray background and selection colors");
+                    canvas.Save(".cache/tray-"+(dark?"dark":"light")+".png",System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+        }
         public void CheckUpdates() {
+            TestTrayPalette(false);TestTrayPalette(true);
+            using(var items=TrayMenu.Create(true,delegate{},delegate{},delegate{}))
+            using(var owner=new TrayMenu.Owner(items,true,true))
+                Tests.Check(!items.MenuItems[0].OwnerDraw,"high contrast uses system menu");
+            // Stop before capture and never show a selection overlay in tests.
+            Packs.Busy=true;
+            try{
+                foreach(bool enabled in new[]{true,false})foreach(bool gestures in new[]{true,false}){
+                    prefs.OcrEnabled=enabled;prefs.OcrHold=gestures;
+                    var rightClick=new MouseButtonEventArgs(Mouse.PrimaryDevice,0,MouseButton.Right){RoutedEvent=UIElement.MouseRightButtonUpEvent};
+                    orb.RaiseEvent(rightClick);
+                    Tests.Check(rightClick.Handled==(enabled && gestures) && !capturing && !expanded,"orb OCR switches");
+                }
+            }finally{Packs.Busy=false;prefs.OcrEnabled=true;prefs.OcrHold=true;}
             var refresh=new SceneRefresh();
             refresh.Schedule(0,350);
             Tests.Check(!refresh.Take(300) && refresh.Take(350),"wait for minimize animation");

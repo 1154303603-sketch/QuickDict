@@ -93,6 +93,9 @@ namespace QuickDict {
             Tests.Pump(390);
             var about=(StackPanel)scroll.Content;
             var sections=(Grid)((Border)about.Children[5]).Child;
+            Tests.Check(((TextBlock)((StackPanel)about.Children[3]).Children[0]).Text=="作者：Codex & DSH","author");
+            Tests.Check((Uri)Tests.FindButton(about,"官方网站").Tag==new Uri(Site) &&
+                (Uri)Tests.FindButton(about,"使用文档").Tag==new Uri(Docs),"website and guide links");
             Tests.Check(VocabularyLabel().Contains("770,106") && BuildLabel()=="版本 "+Release.Version &&
                 typeof(Settings).Assembly.GetName().Version.ToString(Release.Numeric.Split('.').Length)==Release.Numeric,"about metadata");
             for(int i=0;i<3;i++) {
@@ -115,7 +118,7 @@ namespace QuickDict {
             var packs=Tests.FindButton(startupPage,"组件管理");
             Tests.Check(startupPage.Children.IndexOf(packs)==startupPage.Children.IndexOf(Tests.FindButton(startupPage,"软件更新"))+1,"components follows updates");
             packs.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
-            Tests.Check(scroll.Content==componentPage,"open component management");
+            Tests.Check(scroll.Content==componentPage && (Uri)Tests.FindButton(componentPage,"如何迁移组件").Tag==new Uri(TransferGuide),"component docs");
             Tests.FindButton(componentPage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Check(scroll.Content==startupPage,"components returns to general");
             Tests.Check(Tests.FindButton(startupPage,"快捷键设置")==null,"no separate shortcut category");
@@ -185,11 +188,12 @@ namespace QuickDict {
             ShowHome();Tests.Pump(350);
             Tests.FindButton(home,"朗读设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(240);
             Tests.Render((Border)Content,Width,Height,"voice-"+suffix);
-            Tests.Check(languageTab==2 && Tests.FindButton(translationSettingsPage,"Edge 语音")!=null && scroll.ScrollableWidth==0,"voice tab");
+            Tests.Check(Tests.FindButton(translationSettingsPage,"朗读指南")!=null && languageTab==2 && Tests.FindButton(translationSettingsPage,"Edge 语音")!=null && scroll.ScrollableWidth==0,"voice tab");
             ShowHome();Tests.Pump(320);
             Tests.FindButton(home,"翻译设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(380);
             Tests.Render((Border)Content,Width,Height,"ai-features-"+suffix);
-            Tests.Check(Tests.FindButton(translationSettingsPage,"启用截图识别")!=null,"OCR in translation");
+            Tests.Check(Tests.FindButton(translationSettingsPage,"启用截图识别")!=null &&
+                Tests.FindButton(translationSettingsPage,"长按/右键悬浮按钮")!=null,"OCR gesture control");
             scroll.ScrollToEnd();Tests.Pump(260);
             Tests.Render((Border)Content,Width,Height,"ocr-settings-"+suffix);
             Tests.Check(scroll.ScrollableWidth==0,"no horizontal overflow");
@@ -221,6 +225,7 @@ namespace QuickDict {
             useAi.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(270);
             Tests.Check(!prefs.AiEnabled && prefs.AiTranslation,"unconfigured model remains disabled");
             Tests.Render((Border)Content,Width,Height,"ai-enabled-"+suffix);
+            Tests.Check((Uri)Tests.FindButton(aiFeaturesPage,"如何申请 API 密钥").Tag==new Uri(ApiGuide),"direct API chapter");
             Tests.Check(Tests.FindButton(aiFeaturesPage,"恢复默认提示词")!=null && scroll.ScrollableWidth==0,"inline prompt");
             Tests.FindButton(aiFeaturesPage,"自定义").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Tests.Pump(220);

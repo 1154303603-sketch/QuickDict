@@ -122,7 +122,7 @@ namespace QuickDict {
             return prompt;
         }
         void BuildModelForm(StackPanel page) {
-            page.Children.Add(Label("服务商"));
+            page.Children.Add(HelpHeading("服务商","如何申请 API 密钥",ApiGuide));
             var ai=prefs.Ai;
             int index=ai.Index;
             var url=Field("接口地址");

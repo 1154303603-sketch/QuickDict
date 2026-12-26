@@ -53,7 +53,7 @@ namespace QuickDict {
             }
             row.Margin=new Thickness(0,12,0,0);
             packRows.Children.Add(row);
-            packRows.Children.Add(Label("可选组件"));
+            packRows.Children.Add(HelpHeading("可选组件","如何迁移组件",TransferGuide));
             long total=0;
             foreach(string name in new[]{"translation","hy","voice","ocr","runtime"}.OrderBy(x=>x==componentFocus?0:1)) {
                 string k=name;

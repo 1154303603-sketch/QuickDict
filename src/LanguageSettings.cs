@@ -52,8 +52,8 @@ namespace QuickDict {
             box.Children.Add(row);box.Children.Add(reveal);
             more.Children.Add(Divider());
             var hold=UI.Columns(-1,58);
-            UI.Add(hold,UI.Text("长按悬浮按钮",15));
-            UI.Add(hold,Toggle("长按悬浮按钮",()=>prefs.OcrHold,delegate{prefs.OcrHold=!prefs.OcrHold;Save();}),1);
+            UI.Add(hold,UI.Text("长按/右键悬浮按钮",15));
+            UI.Add(hold,Toggle("长按/右键悬浮按钮",()=>prefs.OcrHold,delegate{prefs.OcrHold=!prefs.OcrHold;Save();}),1);
             more.Children.Add(hold);
             more.Children.Add(Divider());
             more.Children.Add(ShortcutEditor(true));

@@ -19,10 +19,11 @@ using Forms=System.Windows.Forms;
 namespace QuickDict {
     sealed partial class Floating {
         readonly DispatcherTimer holdOcr=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(560)};
+        bool OrbOcrEnabled {get{return prefs.OcrEnabled && prefs.OcrHold;}}
         bool capturing;
         CancellationTokenSource captureCancel;
         internal async void StartOcr(bool fromOrb){
-            if(capturing || closed || pointerDown || !prefs.OcrEnabled || Packs.Busy)return;
+            if(capturing || closed || pointerDown || !prefs.OcrEnabled || (fromOrb && !OrbOcrEnabled) || Packs.Busy)return;
             capturing=true;
             int ticket=++shortcutEpoch;
             var source=captureCancel=new CancellationTokenSource();

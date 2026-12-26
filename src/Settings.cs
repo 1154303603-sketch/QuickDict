@@ -277,7 +277,7 @@ namespace QuickDict {
             return Card(panel);
         }
         void BuildVoice(StackPanel page) {
-            page.Children.Add(Label("朗读方式"));
+            page.Children.Add(HelpHeading("朗读方式","朗读指南",VoiceGuide));
             var sound=new StackPanel();
             sound.Children.Add(Segments(new [] {"Windows 离线","Edge 语音"},prefs.Online && Packs.Voice?1:0,
                 delegate(int i){prefs.Online=i==1;Hint();Save();},false,Packs.Voice?-1:1));

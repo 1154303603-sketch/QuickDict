@@ -126,9 +126,16 @@ namespace QuickDict {
             stage.Children.Add(capsule);
             stage.Children.Add(orb);
             orb.MouseLeftButtonDown += Press;
+            orb.MouseRightButtonUp+=delegate(object sender,MouseButtonEventArgs e){
+                // Start on release so the same right click cannot dismiss the capture sheet.
+                if(!OrbOcrEnabled || pointerDown || dragging || moving || docking || expanded || capturing)return;
+                e.Handled=true;
+                DiscardOrbRead();
+                StartOcr(true);
+            };
             holdOcr.Tick+=delegate{
                 holdOcr.Stop();
-                if(!pointerDown || dragging || !prefs.OcrEnabled || !prefs.OcrHold || resumeDock)return;
+                if(!pointerDown || dragging || !OrbOcrEnabled || resumeDock)return;
                 EndPointer(false);orb.ReleaseMouseCapture();StartOcr(true);
             };
             orb.PreviewStylusDown+=delegate {BeginOrbRead();};
@@ -271,7 +278,7 @@ namespace QuickDict {
             BeginOrbRead();
             if(!orb.CaptureMouse()) {DiscardOrbRead();return;}
             pointerDown=true;
-            if(prefs.OcrEnabled && prefs.OcrHold)holdOcr.Start();
+            if(OrbOcrEnabled)holdOcr.Start();
             ++shortcutEpoch;
             resumeDock=docking;
             CancelDock();
