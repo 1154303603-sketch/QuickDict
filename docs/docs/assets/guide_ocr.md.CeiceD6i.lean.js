@@ -1,0 +1,1 @@
+import{_ as a,o as e,c as d,a2 as i}from"./chunks/framework.D9x5qbfs.js";const u=JSON.parse('{"title":"截图识别","description":"","frontmatter":{},"headers":[],"relativePath":"guide/ocr.md","filePath":"guide/ocr.md"}'),r={name:"guide/ocr.md"};function l(o,t,c,h,s,n){return e(),d("div",null,[...t[0]||(t[0]=[i("",12)])])}const _=a(r,[["render",l]]);export{u as __pageData,_ as default};

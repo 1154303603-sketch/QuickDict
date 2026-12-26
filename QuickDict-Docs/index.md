@@ -13,12 +13,24 @@ features:
     details: 阅读时选中生词，用 Alt + P 调出查词栏。想不起英文时，试试输入中文描述。
     link: /guide/lookup
     linkText: 查找单词
+  - title: 截图识别
+    details: 图片里的字选不中？按 Alt + O 框选文字，核对后再翻译。
+    link: /guide/ocr
+    linkText: 学习框选
   - title: 离线翻译
-    details: 安装本地模型，用 Ctrl + Enter 翻译句子。没有网络时也能使用。
+    details: 按 Ctrl + Enter 直接翻译整句，随时修改原文或复制译文。
     link: /guide/offline
-    linkText: 安装组件
-  - title: AI 翻译
-    details: 选择服务商，配置模型和提示词，在同一个窗口里对照本地和 AI 译文。
+    linkText: 翻译整句
+  - title: 离线翻译引擎
+    details: 对比 OPUS-MT 与 Hy 1.5，按电脑配置选择引擎，调整预加载和内存释放时间。
+    link: /guide/engines
+    linkText: 选择引擎
+  - title: 在线翻译
+    details: 申请 API Key，配置服务商和提示词，在同一个窗口里对照离线与在线译文。
     link: /guide/ai
-    linkText: 配置 AI
+    linkText: 配置服务
+  - title: 组件管理与更新
+    details: 按需安装组件，或把已安装的引擎和语音包带到不能联网的电脑上。
+    link: /guide/update
+    linkText: 迁移组件
 ---

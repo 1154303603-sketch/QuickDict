@@ -1,0 +1,1 @@
+import{_ as t,o as a,c as r,a2 as o}from"./chunks/framework.D9x5qbfs.js";const m=JSON.parse('{"title":"在线翻译","description":"","frontmatter":{},"headers":[],"relativePath":"guide/ai.md","filePath":"guide/ai.md"}'),l={name:"guide/ai.md"};function i(d,e,n,c,p,s){return a(),r("div",null,[...e[0]||(e[0]=[o("",16)])])}const k=t(l,[["render",i]]);export{m as __pageData,k as default};

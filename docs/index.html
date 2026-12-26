@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="./quickdict.svg" type="image/svg+xml">
 <title>QuickDict · Windows 离线查词与翻译</title>
-<meta name="description" content="按 Alt + P，在当前窗口查词。QuickDict 内置约 77 万条词目，支持中文反查、英文朗读、离线翻译和可选 AI 翻译。">
+<meta name="description" content="按 Alt + P，在当前窗口查词。QuickDict 内置约 77 万条词目，支持中文反查、英文朗读、离线翻译和可选 在线翻译。">
 <style>
 :root{color-scheme:light dark}
 *{box-sizing:border-box}
@@ -115,14 +115,14 @@ h1{font-size:clamp(34px,9.8vw,46px)}.lead{max-width:330px}.actions{gap:16px;marg
 <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>
 <h2>约 77 万词条，离线可查</h2><p>内置 ECDICT 词库。拼错字母有纠错提示，想不起英文时，也能输入中文反查。</p></article>
 <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h13M8 2v3m4 0Q11 14 3 17M5 9q2 4 6 6m1 7 5-13 5 13m-8-4h6"/></svg>
-<h2>中英互译，本地或 AI</h2><p>安装离线组件后，断网也能翻译整句。配置 AI 服务后，按回车就能切换译文。</p></article>
+<h2>中英互译，离线或在线</h2><p>安装离线组件后，断网也能翻译整句。配置在线翻译后，按回车就能切换译文。</p></article>
 <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
 <h2>轻点朗读，随听随查</h2><p>点一下喇叭，听单词或英文整句。默认使用 Windows 离线语音，也可选装 Edge 在线语音。</p></article>
 </section>
 <section id="start"><h2>快速上手</h2>
 <details><summary>下载后如何运行？</summary><p>把 ZIP 完整解压到独立文件夹，双击 QuickDict.exe。需要 64 位 Windows 10 或 11 和 .NET Framework 4.8。首次启动后，屏幕左下角会出现悬浮按钮。</p></details>
 <details><summary>如何在阅读时查词？</summary><p>在支持划词的应用中选中文字，轻点悬浮按钮或按 Alt + P，再按回车查看释义。也可以直接输入，用 Tab 切换候选词。按 Esc 收起查词栏。</p></details>
-<details><summary>怎样离线翻译整句？</summary><p>从系统托盘打开 QuickDict 设置，在「通用 → 组件管理」安装离线翻译组件。之后输入句子，按 Ctrl + Enter 直接翻译。AI 翻译默认关闭，使用时会把原文和提示词发送给你选择的服务商。</p></details>
+<details><summary>怎样离线翻译整句？</summary><p>从系统托盘打开 QuickDict 设置，在「翻译 → 离线翻译引擎」安装并选择 OPUS-MT 或 Hy 1.5，将默认翻译模式设为「离线」。之后输入句子，按 Ctrl + Enter 直接翻译。在线翻译默认关闭，使用时会把原文和提示词发送给你选择的服务商。</p></details>
 </section>
 </main>
 <footer><span>QuickDict · Windows</span><a href="https://github.com/miyabizzz/QuickDict/issues">反馈问题 ↗</a></footer>
@@ -130,7 +130,7 @@ h1{font-size:clamp(34px,9.8vw,46px)}.lead{max-width:330px}.actions{gap:16px;marg
 const examples = [
   ['horizon','horizon','/həˈraɪzən/','n.','地平线；眼界，视野'],
   ['雨伞','umbrella','/ʌmˈbrelə/','n.','雨伞；保护伞'],
-  ['The sky is clearing.','天渐渐放晴了。','英译中','本地翻译','离线组件']
+  ['The sky is clearing.','天渐渐放晴了。','英译中','离线翻译','离线组件']
 ];
 const buttons = document.querySelectorAll('button');
 const fields = document.querySelectorAll('#query,.result strong,.result p,.result b');

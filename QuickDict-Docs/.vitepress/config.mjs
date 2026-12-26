@@ -32,13 +32,16 @@ export default defineConfig({
       { text: '开始使用', items: [
         {text: '下载与安装', link:'/guide/start'},
         {text: '第一次查词', link:'/guide/lookup'}]},
-      { text:'功能指南', items:[
+      { text:'翻译指南', items:[
         {text:'离线翻译',link:'/guide/offline'},
-        {text:'AI 翻译',link:'/guide/ai'},
+        {text:'离线翻译引擎',link:'/guide/engines'},
+        {text:'在线翻译',link:'/guide/ai'},
+        {text:'截图识别',link:'/guide/ocr'}]},
+      { text:'功能指南', items:[
         {text:'英文朗读',link:'/guide/voice'},
         {text:'悬浮窗与快捷键',link:'/guide/window'}]},
       { text:'维护与帮助', items:[
-        {text:'组件与更新',link:'/guide/update'},
+        {text:'组件管理与更新',link:'/guide/update'},
         {text:'常见问题',link:'/faq'},
         {text:'数据与隐私',link:'/privacy'}]}
     ],
@@ -57,7 +60,7 @@ export default defineConfig({
           const terms = Array.from(words.segment(body.replace(/<[^>]*>/g,' ')))
             .filter(x => x.isWordLike && /[\u4e00-\u9fff]/.test(x.segment))
             .map(x => x.segment)
-          const glossary = ['划词','查词','离线','组件','快捷键','悬浮窗','纠错','反查','语音包','运行时','密钥','提示词','便携版','安装','离线翻译']
+          const glossary = ['截图','截图识别','框选','预加载','引擎','释放','在线翻译','离线翻译引擎','划词','查词','离线','组件','快捷键','悬浮窗','纠错','反查','语音包','运行时','密钥','提示词','便携版','安装','离线翻译']
           return p + '<p> ' + [...new Set([...terms, ...glossary.filter(x => body.includes(x))])].join(' ') + ' </p>'
         })
       },
