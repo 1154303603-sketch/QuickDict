@@ -192,6 +192,21 @@ namespace QuickDict {
             ShowHome();Tests.Pump(320);
             Tests.FindButton(home,"翻译设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(380);
             Tests.Render((Border)Content,Width,Height,"ai-features-"+suffix);
+            var offlineMode=Tests.FindButton(translationSettingsPage,"离线");
+            var onlineMode=Tests.FindButton(translationSettingsPage,"在线");
+            var offlineLabel=(TextBlock)((StackPanel)offlineMode.Content).Children[0];
+            var onlineLabel=(TextBlock)((StackPanel)onlineMode.Content).Children[0];
+            Tests.Check(!offlineMode.IsEnabled && !onlineMode.IsEnabled && offlineMode.Opacity==onlineMode.Opacity &&
+                offlineLabel.Foreground==onlineLabel.Foreground && offlineLabel.FontWeight==onlineLabel.FontWeight &&
+                offlineLabel.FontWeight==FontWeights.Normal,"unavailable translation modes have identical neutral labels");
+            var onlineSetup=Tests.FindButton(translationSettingsPage,"设置在线翻译");
+            var offlineSetup=Tests.FindButton(translationSettingsPage,"启用离线翻译引擎");
+            Tests.Check(((TextBlock)((StackPanel)onlineSetup.Parent).Children[0]).Text=="在线翻译未设置。" &&
+                Math.Abs(onlineSetup.TranslatePoint(new Point(),translationSettingsPage).X-
+                    offlineSetup.TranslatePoint(new Point(),translationSettingsPage).X)<1,"setup links aligned for missing engines");
+            onlineSetup.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(scroll.Content==aiFeaturesPage && !prefs.AiTranslation,"online setup opens without switching on");
+            Tests.FindButton(aiFeaturesPage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Check(Tests.FindButton(translationSettingsPage,"启用截图识别")==null && scroll.ScrollableWidth==0,"translation menu separate from OCR controls");
             Tests.FindButton(translationSettingsPage,"截图识别").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(360);
             Tests.Check(scroll.Content==ocrPage && Tests.FindButton(ocrPage,"启用截图识别")!=null &&

@@ -5,7 +5,9 @@ namespace QuickDict {
     sealed partial class Settings {
         FrameworkElement SettingsLink(string message,string caption,string name,Action open){
             var panel=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,3,0,0)};
-            panel.Children.Add(UI.Text(message,13,UI.Muted));
+            var label=UI.Text(message,13,UI.Muted);
+            label.MinWidth=130;
+            panel.Children.Add(label);
             panel.Children.Add(UI.Button(Center(caption,13,UI.Link,true),open,name,34));
             ((Button)panel.Children[1]).Width=48;
             return panel;

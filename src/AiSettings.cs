@@ -72,7 +72,8 @@ namespace QuickDict {
             mode.Children.Add(Segments(new[]{"离线","在线"},ai && (!local || prefs.PreferAi)?1:0,
                 i=>{prefs.PreferAi=i==1;Save();},false,local?(ai?-1:1):(ai?0:-2)));
             if(!local) mode.Children.Add(SettingsLink("离线翻译引擎未启用。","启用","启用离线翻译引擎",ShowOffline));
-            if(!ai && local) mode.Children.Add(LookupHint("配置并启用在线翻译后可选择「在线」。"));
+            if(!ai) mode.Children.Add(SettingsLink(prefs.Ai.Ready?"在线翻译未启用。":"在线翻译未设置。",
+                "设置","设置在线翻译",ShowAiFeatures));
             page.Children.Add(Card(mode));
 
             page.Children.Add(Label("翻译服务"));

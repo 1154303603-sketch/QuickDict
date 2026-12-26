@@ -367,14 +367,16 @@ namespace QuickDict {
             var highlight=UI.Box(UI.TabFace,10);
             var move=new TranslateTransform();highlight.RenderTransform=move;
             grid.Children.Add(highlight);Grid.SetColumn(highlight,selected);
-            if(disabled==-2) highlight.Visibility=Visibility.Hidden;
+            bool allDisabled=disabled==-2;
+            if(allDisabled) highlight.Visibility=Visibility.Hidden;
             var labels=new TextBlock[names.Length];
             for(int j=0;j<names.Length;j++) {
                 int index=j;
                 grid.ColumnDefinitions.Add(new ColumnDefinition());
                 var stack=new StackPanel {VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};
                 if(themes) stack.Children.Add(MiniTheme(j));
-                var label=UI.Text(names[j],14,j==selected?UI.Ink:UI.Muted,j==selected);
+                bool active=!allDisabled && j==selected;
+                var label=UI.Text(names[j],14,active?UI.Ink:UI.Muted,active);
                 label.HorizontalAlignment=HorizontalAlignment.Center;labels[j]=label;
                 stack.Children.Add(label);
                 var button=UI.Button(stack,delegate {
@@ -386,7 +388,7 @@ namespace QuickDict {
                     UI.Animate(move,TranslateTransform.XProperty,dx,0,200);
                     change(index);
                 },names[j],themes?76:40,calm:true);
-                if(j==disabled || disabled==-2) {button.IsEnabled=false;button.Opacity=.42;button.Cursor=Cursors.Arrow;}
+                if(j==disabled || allDisabled) {button.IsEnabled=false;button.Opacity=allDisabled?.65:.42;button.Cursor=Cursors.Arrow;}
                 UI.Add(grid,button,j);
             }
             var box=UI.Box(UI.TabTrack,13,grid);box.Padding=new Thickness(3);return box;
