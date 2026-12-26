@@ -192,12 +192,18 @@ namespace QuickDict {
             ShowHome();Tests.Pump(320);
             Tests.FindButton(home,"翻译设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(380);
             Tests.Render((Border)Content,Width,Height,"ai-features-"+suffix);
-            Tests.Check(Tests.FindButton(translationSettingsPage,"启用截图识别")!=null &&
-                Tests.FindButton(translationSettingsPage,"长按/右键悬浮按钮")!=null,"OCR gesture control");
-            scroll.ScrollToEnd();Tests.Pump(260);
+            Tests.Check(Tests.FindButton(translationSettingsPage,"启用截图识别")==null && scroll.ScrollableWidth==0,"translation menu separate from OCR controls");
+            Tests.FindButton(translationSettingsPage,"截图识别").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(360);
+            Tests.Check(scroll.Content==ocrPage && Tests.FindButton(ocrPage,"启用截图识别")!=null &&
+                Tests.FindButton(ocrPage,"长按/右键悬浮按钮")!=null,"OCR gesture control");
             Tests.Render((Border)Content,Width,Height,"ocr-settings-"+suffix);
-            Tests.Check(scroll.ScrollableWidth==0,"no horizontal overflow");
-            var ocrButton=Tests.FindButton(translationSettingsPage,"录制截图快捷键");
+            Tests.Check(scroll.ScrollableWidth==0 && Tests.FindButton(ocrPage,"Windows OCR").IsEnabled &&
+                !Tests.FindButton(ocrPage,"RapidOCR").IsEnabled,"only available OCR engines enabled");
+            Tests.FindButton(ocrPage,"安装截图识别 · RapidOCR").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(360);
+            Tests.Check(scroll.Content==componentPage && componentFocus=="ocr" && !jobs.Active,"OCR installation link only opens components");
+            ReturnFromComponents();Tests.Pump(360);
+            Tests.Check(scroll.Content==ocrPage,"return to OCR settings");
+            var ocrButton=Tests.FindButton(ocrPage,"录制截图快捷键");
             Tests.Check(ocrButton!=null && editingOcr && keyLabel.Text=="Alt + O" &&
                 !keyStatus.IsEnabled && keyHint.Visibility==Visibility.Collapsed &&
                 ((System.Windows.Media.SolidColorBrush)statusDot.Background).Color.G==185,"OCR green dot without redundant text");
@@ -215,10 +221,13 @@ namespace QuickDict {
             ocrButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Tests.Check(FinishCurrentShortcut(prefs.OcrKey) && !keyStatus.IsEnabled && keyLabel.Text=="Alt + O","restore OCR key");
             ocrButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            RefreshOcrEngines();
+            Tests.Check(recording && Tests.FindButton(ocrPage,"录制截图快捷键")==ocrButton,"component refresh keeps active OCR recorder");
             scroll.ScrollToTop();Tests.Pump(120);
-            Tests.Check(scroll.Content==translationSettingsPage && Tests.FindButton(translationSettingsPage,"启用在线翻译")==null,"translation menu");
+            Tests.FindButton(ocrPage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(!recording && scroll.Content==translationSettingsPage && Tests.FindButton(translationSettingsPage,"启用在线翻译")==null,"leaving OCR cancels recording");
             Tests.FindButton(translationSettingsPage,"在线翻译").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
-            Tests.Check(scroll.Content==aiFeaturesPage && !recording,"changing page cancels OCR recording");
+            Tests.Check(scroll.Content==aiFeaturesPage && !recording,"online translation page");
             ShowAiFeatures(delegate{});Tests.Pump(350);
             var useAi=Tests.FindButton(aiFeaturesPage,"启用在线翻译");
             Tests.Check(!prefs.AiTranslation && !prefs.AiEnabled,"translation off by default");
@@ -241,7 +250,22 @@ namespace QuickDict {
             Tests.Render((Border)Content,Width,Height,"save-"+suffix);
             Tests.FindButton(aiFeaturesPage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Check(scroll.Content==translationSettingsPage,"AI returns to translation settings");
-            Tests.Check(Tests.FindButton(translationSettingsPage,"离线翻译引擎")==null && !prefs.HyPreload && !prefs.UseHy,"absent model hidden");
+            Tests.FindButton(translationSettingsPage,"离线翻译引擎").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(360);
+            Tests.Check(scroll.Content==offlinePage && !prefs.HyPreload && !prefs.UseHy && scroll.ScrollableWidth==0 &&
+                !Tests.FindButton(offlinePage,"OPUS-MT").IsEnabled && !Tests.FindButton(offlinePage,"混元 1.5").IsEnabled &&
+                !Tests.FindButton(offlinePage,"启动时预加载").IsVisible,"absent model listed but disabled");
+            Tests.Render((Border)Content,Width,Height,"offline-"+suffix);
+            Tests.FindButton(offlinePage,"安装离线翻译 · 混元 1.5").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(scroll.Content==componentPage && componentFocus=="hy" && !jobs.Active,"model link targets Hunyuan without downloading");
+            ReturnFromComponents();Tests.Pump(350);
+            Tests.Check(scroll.Content==offlinePage,"back to offline engines");
+            Tests.FindButton(offlinePage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            bool alternate=false;
+            var engines=EngineCard(new Engine("first","","",true),new Engine("second","","",true),false,x=>alternate=x,null);
+            Tests.FindButton(engines,"second").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.Check(alternate,"can select installed alternative");
+            Tests.FindButton(engines,"first").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.Check(!alternate,"can restore first engine");
             Tests.FindButton(translationSettingsPage,"安装离线翻译 · OPUS-MT").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Check(scroll.Content==componentPage && componentFocus=="translation" && !jobs.Active,"install opens components without downloading");
             Tests.Render((Border)Content,Width,Height,"install-"+suffix);

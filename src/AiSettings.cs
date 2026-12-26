@@ -9,7 +9,7 @@ namespace QuickDict {
         ScrollViewer scroll;
         readonly Grid pageHost=new Grid {ClipToBounds=true};
         ScrollViewer previousPage;
-        StackPanel translationSettingsPage,aiFeaturesPage,offlinePage;
+        StackPanel translationSettingsPage,aiFeaturesPage,offlinePage,ocrPage;
         void ClearPrevious() {
             if(previousPage==null) return;
             previousPage.Content=null;
@@ -30,8 +30,8 @@ namespace QuickDict {
             scroll.Background=UI.Base;
             if(previous==null || pageHost.ActualWidth<=0) return;
             bool back=panel==home || (panel==startupPage && (previous==updatePage || previous==componentPage)) ||
-                (panel==translationSettingsPage && (previous==aiFeaturesPage || previous==offlinePage || previous==componentPage)) ||
-                (panel==offlinePage && previous==componentPage);
+                (panel==translationSettingsPage && (previous==aiFeaturesPage || previous==offlinePage || previous==ocrPage || previous==componentPage)) ||
+                ((panel==offlinePage || panel==ocrPage) && previous==componentPage);
             double width=pageHost.ActualWidth;
             var outgoing=new SettingsScroll {Content=previous,Background=UI.Base,IsHitTestVisible=false,Focusable=false,FocusVisualStyle=null,
                 VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
@@ -72,15 +72,18 @@ namespace QuickDict {
             mode.Children.Add(Segments(new[]{"离线","在线"},ai && (!local || prefs.PreferAi)?1:0,
                 i=>{prefs.PreferAi=i==1;Save();},false,local?(ai?-1:1):(ai?0:-2)));
             if(!local) mode.Children.Add(InstallLink("离线翻译组件未安装。","translation"));
-            if(!ai) mode.Children.Add(LookupHint("启用在线翻译并配置模型后，可选择在线。"));
+            if(!ai && local) mode.Children.Add(LookupHint("配置并启用在线翻译后可选择「在线」。"));
             page.Children.Add(Card(mode));
-            if(Packs.Hy){
-                page.Children.Add(Label("离线翻译"));
-                page.Children.Add(CategoryRow("M3 4 H21 V17 H3 Z M8 21 H16 M12 17 V21","离线翻译引擎","选择本地模型与设置内存释放时间",ShowOffline,true));
-            }
-            page.Children.Add(Label("在线翻译"));
-            page.Children.Add(CategoryRow(UI.Spark,"在线翻译","配置服务商、模型与提示词",ShowAiFeatures,true));
-            BuildOcr(page);
+
+            page.Children.Add(Label("翻译服务"));
+            page.Children.Add(CategoryRow("M3 4 H21 V17 H3 Z M8 21 H16 M12 17 V21","离线翻译引擎","在本机使用 OPUS-MT 或混元 1.5 翻译",ShowOffline,true));
+            var online=CategoryRow(UI.Spark,"在线翻译","配置服务商、模型与提示词",ShowAiFeatures,true);
+            online.Margin=new Thickness(0,8,0,0);
+            page.Children.Add(online);
+
+            page.Children.Add(Label("提取原文"));
+            page.Children.Add(CategoryRow("M3 8 V4 H8 M16 4 H21 V8 M3 16 V20 H8 M16 20 H21 V16 M7 9 H17 M7 12 H17 M7 15 H13",
+                "截图识别","框选屏幕文字，确认原文后再翻译",ShowOcr,true));
         }
         void ShowAiFeatures() {ShowAiFeatures(Save);}
         void ShowAiFeatures(Action save) {

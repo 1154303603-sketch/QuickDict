@@ -57,7 +57,7 @@ namespace QuickDict {
                         text=await Task.Run(()=>ScreenOcr.Read(crop,enhanced,source.Token));
                     }catch(Exception ex){
                         if(before==target.generation && !source.IsCancellationRequested)
-                            target.Status(ex is NotSupportedException?"缺少系统识别语言包，请安装增强识别":enhanced?"增强识别失败，请检查组件":"系统识别失败，请尝试增强识别");
+                            target.Status(ex is NotSupportedException?"缺少 Windows 语言包，可改用 RapidOCR":enhanced?"RapidOCR 识别失败，请检查组件":"Windows OCR 识别失败，可改用 RapidOCR");
                         return;
                     }
                     if(target.closed || !target.expanded || before!=target.generation || target.input.Text.Length!=0 ||

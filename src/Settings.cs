@@ -69,7 +69,7 @@ namespace QuickDict {
                 if(scroll.Content==home) Dismiss();
                 else if(scroll.Content==updatePage) ShowStartup();
                 else if(scroll.Content==componentPage) ReturnFromComponents();
-                else if(scroll.Content==aiFeaturesPage || scroll.Content==offlinePage) ShowTranslationSettings();
+                else if(scroll.Content==aiFeaturesPage || scroll.Content==offlinePage || scroll.Content==ocrPage) ShowTranslationSettings();
                 else ShowHome();
             };
             Deactivated+=delegate {EndRecording();};

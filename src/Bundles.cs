@@ -94,7 +94,7 @@ namespace QuickDict {
         internal static bool Offline {get{return Local || Hy;}}
         internal static bool Hy {get{return Present(Root,"hy");}}
         internal static bool Ocr {get{return Present(Root,"ocr");}}
-        internal static string Title(string k){return k=="hy"?"混元翻译 1.5":k=="ocr"?"增强识别":k=="runtime"?"共享运行库":k=="translation"?"离线翻译 · OPUS-MT":"Edge 在线语音";}
+        internal static string Title(string k){return k=="hy"?"离线翻译 · 混元 1.5":k=="ocr"?"截图识别 · RapidOCR":k=="runtime"?"共享运行库":k=="translation"?"离线翻译 · OPUS-MT":"Edge 在线语音";}
         internal static volatile bool Busy;
         internal static string Root {get{return UpdateInstall.Root;}}
         internal static bool Local {get{return Present(Root,"translation");}}

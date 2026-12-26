@@ -55,7 +55,7 @@ namespace QuickDict {
             packRows.Children.Add(row);
             packRows.Children.Add(HelpHeading("可选组件","如何迁移组件",TransferGuide));
             long total=0;
-            foreach(string name in new[]{"translation","hy","voice","ocr","runtime"}.OrderBy(x=>x==componentFocus?0:1)) {
+            foreach(string name in new[]{"translation","hy","ocr","voice","runtime"}.OrderBy(x=>x==componentFocus?0:1)) {
                 string k=name;
                 bool installed=Packs.Present(Packs.Root,k);
                 string line=installed?"已安装":k=="hy"?"未安装  ·  约 443 MB":k=="ocr"?"未安装  ·  约 34 MB":"未安装";

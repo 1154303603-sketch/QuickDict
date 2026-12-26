@@ -27,6 +27,7 @@ namespace QuickDict {
             if(refreshUpdate!=null)refreshUpdate();
             if(!jobs.Active && translationSettingsPage!=null && scroll.Content==translationSettingsPage) ShowLanguage(languageTab);
             else if(!jobs.Active && offlinePage!=null && scroll.Content==offlinePage)ShowOffline();
+            else if(!jobs.Active && ocrPage!=null && scroll.Content==ocrPage)RefreshOcrEngines();
         }
         int languageTab;
         void TaskProgress(){
