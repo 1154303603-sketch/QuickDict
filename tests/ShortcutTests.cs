@@ -48,7 +48,7 @@ namespace QuickDict {
             Tests.Pump(210);
             Tests.Render((Border)Content,Width,Height,"home-"+suffix);
             CheckFrame(1);CheckFrame(1.25);CheckFrame(1.5);
-            Tests.Check(home.Children.Count==5 && scroll.ScrollableHeight==0,"four settings categories fit");
+            Tests.Check(home.Children.Count==7 && scroll.ScrollableHeight==0,"six settings categories fit");
             for(int i=1;i<home.Children.Count;i++) {
                 var row=(Grid)((Button)home.Children[i]).Content;
                 var icon=(Border)row.Children[0];
@@ -62,12 +62,12 @@ namespace QuickDict {
                 Tests.Check(row.Margin.Left==row.Margin.Right,"equal row insets");
             }
             Tests.Check(feedback.Text=="","no footer label");
-            Tests.FindButton(home,"查词、翻译与朗读设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.FindButton(home,"查词设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Tests.Pump(370);
             Tests.Render((Border)Content,Width,Height,"lookup-settings-"+suffix);
-            Tests.Check(scroll.ScrollableWidth==0 && scroll.ScrollableHeight==0,"lookup page fits");
+            Tests.Check(scroll.ScrollableWidth==0 && Tests.FindButton(translationSettingsPage,"启用截图识别")==null,"OCR not on lookup page");
             int saved=0;
-            var lookup=(StackPanel)translationSettingsPage.Children[2];
+            var lookup=(StackPanel)translationSettingsPage.Children[1];
             lookup.Children.RemoveAt(lookup.Children.Count-1);
             var card=DirectTranslationCard(()=>saved++);
             lookup.Children.Add(card);
@@ -93,6 +93,9 @@ namespace QuickDict {
             Tests.Pump(390);
             var about=(StackPanel)scroll.Content;
             var sections=(Grid)((Border)about.Children[5]).Child;
+            Tests.Check(about.Children[3] is Grid,"website links immediately follow the app name");
+            Tests.Check((Uri)Tests.FindButton(about,"官方网站").Tag==new Uri(Site) &&
+                (Uri)Tests.FindButton(about,"使用文档").Tag==new Uri(Docs),"website and guide links");
             Tests.Check(VocabularyLabel().Contains("770,106") && BuildLabel()=="版本 "+Release.Version &&
                 typeof(Settings).Assembly.GetName().Version.ToString(Release.Numeric.Split('.').Length)==Release.Numeric,"about metadata");
             for(int i=0;i<3;i++) {
@@ -115,18 +118,18 @@ namespace QuickDict {
             var packs=Tests.FindButton(startupPage,"组件管理");
             Tests.Check(startupPage.Children.IndexOf(packs)==startupPage.Children.IndexOf(Tests.FindButton(startupPage,"软件更新"))+1,"components follows updates");
             packs.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
-            Tests.Check(scroll.Content==componentPage,"open component management");
+            Tests.Check(scroll.Content==componentPage && (Uri)Tests.FindButton(componentPage,"如何迁移组件").Tag==new Uri(TransferGuide),"component docs");
             Tests.FindButton(componentPage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Check(scroll.Content==startupPage,"components returns to general");
-            HoverPreview(Tests.FindButton(startupPage,"快捷键设置"),"shortcut-hover-"+suffix,false);
+            Tests.Check(Tests.FindButton(startupPage,"快捷键设置")==null,"no separate shortcut category");
             Tests.Check(!scroll.Focusable && scroll.FocusVisualStyle==null,"no stock focus rectangle");
             Action<int> rebind=value=>{prefs.Shortcut=value;RefreshShortcut(null);};
-            ShowShortcuts(rebind);Tests.Pump(355);
+            ShowLookup();Tests.Pump(355);
             Tests.Render((Border)Content,Width,Height,"shortcut-"+suffix);
-            Tests.Check(scroll.ScrollableWidth==0 && scroll.ScrollableHeight==0 && scroll.Content==shortcutPage,
-                "shortcut settings fit their own page");
+            Tests.Check(scroll.ScrollableWidth==0 && scroll.Content==translationSettingsPage && languageTab==0 && !editingOcr,
+                "shortcut moved into lookup");
             Tests.Check(prefs.Shortcut==LookupShortcut.Initial && !prefs.UseFixedLookup &&
-                shortcutPage.Children.Count==4,"default Alt P opens from orb");
+                Tests.FindButton(translationSettingsPage,"录制唤出快捷键")!=null && Tests.FindButton(translationSettingsPage,"录制截图快捷键")==null,"default Alt P opens from orb");
             Tests.Check(!keyStatus.IsEnabled && keyLabel.Text=="Alt + P","normal shortcut indicator");
             RefreshShortcut(LookupShortcut.Conflict,0x779);
             Tests.Check(keyStatus.IsEnabled && keyLabel.Text==LookupShortcut.Label(0x779),"conflict marked");
@@ -140,10 +143,11 @@ namespace QuickDict {
             Tests.Check(keyHint.Text=="快捷键被占用","tap shows conflict");
             Tests.Render((Border)Content,Width,Height,"shortcut-busy-"+suffix);
             recording=true;RefreshShortcut(null);
-            Tests.Check(FinishCurrentShortcut() && !recording && keyLabel.Text==LookupShortcut.Label(prefs.Shortcut),
+            Tests.Check(FinishCurrentShortcut(prefs.Shortcut) && !recording && keyLabel.Text==LookupShortcut.Label(prefs.Shortcut),
                 "record shortcut cancellation");
             prefs.ShowOrb=false;
-            ShowShortcuts(rebind);Tests.Pump(350);
+            ShowLookup();rebindShortcut=rebind;Tests.Pump(350);
+            var shortcutPage=(StackPanel)translationSettingsPage.Children[1];
             Tests.Render((Border)Content,Width,Height,"shortcut-fixed-"+suffix);
             var positions=(StackPanel)((Border)shortcutPage.Children[3]).Child;
             var choices=(Grid)((Border)positions.Children[0]).Child;
@@ -182,55 +186,111 @@ namespace QuickDict {
             orbToggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(290);
             Tests.Check(prefs.ShowOrb && panel.Children[1].Visibility==Visibility.Visible,"restore size");
             ShowHome();Tests.Pump(350);
-            Tests.FindButton(home,"查词、翻译与朗读设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
-            Tests.FindButton(translationSettingsPage,"朗读").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(240);
+            Tests.FindButton(home,"朗读设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(240);
             Tests.Render((Border)Content,Width,Height,"voice-"+suffix);
-            Tests.Check(languageTab==2 && Tests.FindButton(translationSettingsPage,"Edge 语音")!=null && scroll.ScrollableWidth==0,"voice tab");
-            Tests.FindButton(translationSettingsPage,"翻译").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(240);
+            Tests.Check(Tests.FindButton(translationSettingsPage,"朗读指南")!=null && languageTab==2 && Tests.FindButton(translationSettingsPage,"Edge 语音")!=null && scroll.ScrollableWidth==0,"voice tab");
+            ShowHome();Tests.Pump(320);
+            Tests.FindButton(home,"翻译设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(380);
             Tests.Render((Border)Content,Width,Height,"ai-features-"+suffix);
-            Tests.Check(scroll.Content==translationSettingsPage && Tests.FindButton(translationSettingsPage,"启用 AI 翻译")==null,"translation menu");
-            Tests.FindButton(translationSettingsPage,"AI 翻译").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
-            Tests.Check(scroll.Content==aiFeaturesPage,"AI category");
+            var offlineMode=Tests.FindButton(translationSettingsPage,"离线");
+            var onlineMode=Tests.FindButton(translationSettingsPage,"在线");
+            var offlineLabel=(TextBlock)((StackPanel)offlineMode.Content).Children[0];
+            var onlineLabel=(TextBlock)((StackPanel)onlineMode.Content).Children[0];
+            Tests.Check(!offlineMode.IsEnabled && !onlineMode.IsEnabled && offlineMode.Opacity==onlineMode.Opacity &&
+                offlineLabel.Foreground==onlineLabel.Foreground && offlineLabel.FontWeight==onlineLabel.FontWeight &&
+                offlineLabel.FontWeight==FontWeights.Normal,"unavailable translation modes have identical neutral labels");
+            var onlineSetup=Tests.FindButton(translationSettingsPage,"设置在线翻译");
+            var offlineSetup=Tests.FindButton(translationSettingsPage,"启用离线翻译引擎");
+            Tests.Check(((TextBlock)((StackPanel)onlineSetup.Parent).Children[0]).Text=="在线翻译未设置。" &&
+                Math.Abs(onlineSetup.TranslatePoint(new Point(),translationSettingsPage).X-
+                    offlineSetup.TranslatePoint(new Point(),translationSettingsPage).X)<1,"setup links aligned for missing engines");
+            onlineSetup.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(scroll.Content==aiFeaturesPage && !prefs.AiTranslation,"online setup opens without switching on");
+            Tests.FindButton(aiFeaturesPage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(Tests.FindButton(translationSettingsPage,"启用截图识别")==null && scroll.ScrollableWidth==0,"translation menu separate from OCR controls");
+            Tests.FindButton(translationSettingsPage,"截图识别").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(360);
+            Tests.Check(scroll.Content==ocrPage && Tests.FindButton(ocrPage,"启用截图识别")!=null &&
+                Tests.FindButton(ocrPage,"长按/右键悬浮按钮")!=null,"OCR gesture control");
+            Tests.Render((Border)Content,Width,Height,"ocr-settings-"+suffix);
+            Tests.Check(scroll.ScrollableWidth==0 && Tests.FindButton(ocrPage,"Windows OCR").IsEnabled &&
+                !Tests.FindButton(ocrPage,"RapidOCR").IsEnabled,"only available OCR engines enabled");
+            Tests.FindButton(ocrPage,"安装截图识别 · RapidOCR").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(360);
+            Tests.Check(scroll.Content==componentPage && componentFocus=="ocr" && !jobs.Active,"OCR installation link only opens components");
+            ReturnFromComponents();Tests.Pump(360);
+            Tests.Check(scroll.Content==ocrPage,"return to OCR settings");
+            var ocrButton=Tests.FindButton(ocrPage,"录制截图快捷键");
+            Tests.Check(ocrButton!=null && editingOcr && keyLabel.Text=="Alt + O" &&
+                !keyStatus.IsEnabled && keyHint.Visibility==Visibility.Collapsed &&
+                ((System.Windows.Media.SolidColorBrush)statusDot.Background).Color.G==185,"OCR green dot without redundant text");
+            ocrButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.Check(FinishCurrentShortcut(prefs.Shortcut) && !recording && keyStatus.IsEnabled &&
+                prefs.OcrKey==Preferences.OcrDefault && ((System.Windows.Media.SolidColorBrush)statusDot.Background).Color.R==240,
+                "lookup shortcut conflicts, OCR saved key retained");
+            keyStatus.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=MouseEnterEvent});
+            Tests.Check(keyHint.Text==BusyHint && keyHint.Visibility==Visibility.Visible,"OCR conflict hover");
+            keyStatus.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=MouseLeaveEvent});
+            keyStatus.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.Check(keyHint.Text==BusyHint,"OCR conflict tap");
+            scroll.ScrollToEnd();Tests.Pump(180);
+            Tests.Render((Border)Content,Width,Height,"ocr-busy-"+suffix);
+            ocrButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.Check(FinishCurrentShortcut(prefs.OcrKey) && !keyStatus.IsEnabled && keyLabel.Text=="Alt + O","restore OCR key");
+            ocrButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            RefreshOcrEngines();
+            Tests.Check(recording && Tests.FindButton(ocrPage,"录制截图快捷键")==ocrButton,"component refresh keeps active OCR recorder");
+            scroll.ScrollToTop();Tests.Pump(120);
+            Tests.FindButton(ocrPage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(!recording && scroll.Content==translationSettingsPage && Tests.FindButton(translationSettingsPage,"启用在线翻译")==null,"leaving OCR cancels recording");
+            Tests.FindButton(translationSettingsPage,"在线翻译").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(scroll.Content==aiFeaturesPage && !recording,"online translation page");
             ShowAiFeatures(delegate{});Tests.Pump(350);
-            var useAi=Tests.FindButton(aiFeaturesPage,"启用 AI 翻译");
+            var useAi=Tests.FindButton(aiFeaturesPage,"启用在线翻译");
             Tests.Check(!prefs.AiTranslation && !prefs.AiEnabled,"translation off by default");
             useAi.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(270);
             Tests.Check(!prefs.AiEnabled && prefs.AiTranslation,"unconfigured model remains disabled");
             Tests.Render((Border)Content,Width,Height,"ai-enabled-"+suffix);
-            foreach(var title in new[]{"AI 设置","提示词"}) {
-                var entry=Tests.FindButton(aiFeaturesPage,title);
-                var row=(Grid)entry.Content;
-                var label=(TextBlock)row.Children[0];
-                var before=label.TranslatePoint(new Point(),aiFeaturesPage);
-                entry.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=MouseEnterEvent});
-                Tests.Render((Border)Content,Width,Height,"ai-hover-"+(title=="提示词"?"prompt-":"settings-")+suffix);
-                var pos=label.TranslatePoint(new Point(),entry);
-                Tests.Check(entry.Background==UI.Hover && Math.Abs(pos.X-9)<1 &&
-                    before==label.TranslatePoint(new Point(),aiFeaturesPage),"aligned AI link hover");
-                entry.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=MouseLeaveEvent});
-            }
-            Tests.FindButton(aiFeaturesPage,"AI 设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
-            Tests.Render((Border)Content,Width,Height,"ai-model-"+suffix);
-            Tests.Check(scroll.Content==aiModelPage && scroll.ScrollableHeight==0,"AI model settings page");
-            Tests.FindButton(aiModelPage,"自定义").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.Check((Uri)Tests.FindButton(aiFeaturesPage,"如何申请 API 密钥").Tag==new Uri(ApiGuide),"direct API chapter");
+            Tests.Check(Tests.FindButton(aiFeaturesPage,"恢复默认提示词")!=null && scroll.ScrollableWidth==0,"inline prompt");
+            Tests.FindButton(aiFeaturesPage,"自定义").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Tests.Pump(220);
-            var test=Tests.FindButton(aiModelPage,"测试连接");
-            var save=Tests.FindButton(aiModelPage,"保存设置");
+            var test=Tests.FindButton(aiFeaturesPage,"测试连接");
+            var save=Tests.FindButton(aiFeaturesPage,"保存设置");
             test.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=MouseEnterEvent});
             Tests.Render((Border)Content,Width,Height,"ai-test-hover-"+suffix);
-            var l=test.TranslatePoint(new Point(),aiModelPage);
-            var r=save.TranslatePoint(new Point(),aiModelPage);
+            var l=test.TranslatePoint(new Point(),aiFeaturesPage);
+            var r=save.TranslatePoint(new Point(),aiFeaturesPage);
             Tests.Check(test.Background==UI.Hover && l.Y==r.Y && Math.Abs(r.X-l.X-test.ActualWidth-12)<1 &&
-                test.ActualHeight==save.ActualHeight && scroll.ScrollableHeight==0,"model actions align");
-            ShowAiFeatures(delegate{});Tests.Pump(350);
-            Tests.FindButton(aiFeaturesPage,"提示词").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
-            Tests.Check(scroll.Content==aiTranslationPage && scroll.ScrollableHeight==0,"prompt page fits");
+                test.ActualHeight==save.ActualHeight && scroll.ScrollableWidth==0,"model actions align");
+            scroll.ScrollToEnd();Tests.Pump(160);
             Tests.Render((Border)Content,Width,Height,"save-"+suffix);
-            ((Button)((Grid)aiTranslationPage.Children[0]).Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Tests.Pump(345);
-            Tests.Check(scroll.Content==aiFeaturesPage && Tests.FindButton(aiFeaturesPage,"AI 设置")!=null,"AI back navigation");
             Tests.FindButton(aiFeaturesPage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Check(scroll.Content==translationSettingsPage,"AI returns to translation settings");
+            Tests.FindButton(translationSettingsPage,"离线翻译引擎").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(360);
+            Tests.Check(scroll.Content==offlinePage && !prefs.HyPreload && !prefs.UseHy && scroll.ScrollableWidth==0 &&
+                !Tests.FindButton(offlinePage,"OPUS-MT").IsEnabled && !Tests.FindButton(offlinePage,"Hy 1.5").IsEnabled &&
+                !Tests.FindButton(offlinePage,"启动时预加载").IsVisible,"absent model listed but disabled");
+            Tests.Render((Border)Content,Width,Height,"offline-"+suffix);
+            Tests.FindButton(offlinePage,"安装离线翻译 · Hy 1.5").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(scroll.Content==componentPage && componentFocus=="hy" && !jobs.Active,"model link targets Hunyuan without downloading");
+            ReturnFromComponents();Tests.Pump(350);
+            Tests.Check(scroll.Content==offlinePage,"back to offline engines");
+            Tests.FindButton(offlinePage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            bool alternate=false;
+            var engines=EngineCard(new Engine("first","","",true),new Engine("second","","",true),false,x=>alternate=x,null);
+            Tests.FindButton(engines,"second").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.Check(alternate,"can select installed alternative");
+            Tests.FindButton(engines,"first").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.Check(!alternate,"can restore first engine");
+            Tests.FindButton(translationSettingsPage,"启用离线翻译引擎").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(scroll.Content==offlinePage && !jobs.Active,"enable opens the engine chooser, not a download");
+            Tests.FindButton(offlinePage,"安装离线翻译 · OPUS-MT").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(scroll.Content==componentPage && componentFocus=="translation" && !jobs.Active,"install opens components without downloading");
+            Tests.Render((Border)Content,Width,Height,"install-"+suffix);
+            Tests.Check(scroll.VerticalOffset==0,"installation target starts in view");
+            ReturnFromComponents();Tests.Pump(350);
+            Tests.Check(scroll.Content==offlinePage,"OPUS returns to engine chooser");
+            Tests.FindButton(offlinePage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(scroll.Content==translationSettingsPage,"back to translation");
             Close();
         }
     }
@@ -238,6 +298,11 @@ namespace QuickDict {
         [DllImport("user32.dll",EntryPoint="SendMessageW")]
         static extern IntPtr DeliverShortcut(IntPtr target,int message,IntPtr id,IntPtr data);
         public void CheckShortcut() {
+            var desktop=new System.Drawing.Rectangle(-1600,-200,3520,1280);
+            var monitor=new System.Drawing.Rectangle(-1600,-200,1600,900);
+            var hint=CaptureSheet.HintBounds(monitor,desktop);
+            Tests.Check(hint.Right==1588 && hint.Bottom==888 && CaptureSheet.CancelBounds(hint).Contains(1565,865) &&
+                !CaptureSheet.CancelBounds(hint).Contains(1565,25),"lower-right OCR hint and close target on offset monitor");
             Tests.Check(!LookupShortcut.Valid(65) && !LookupShortcut.Valid(123) &&
                 LookupShortcut.Valid(117) && LookupShortcut.Label(LookupShortcut.Default)=="Alt + P" &&
                 !LookupShortcut.Valid(0x020d),"valid keys");
@@ -258,6 +323,12 @@ namespace QuickDict {
             fixedBar.input.Text="tru";Tests.Pump(370);
             Tests.Check(fixedBar.choices.Count>0 && fixedBar.choices[0].Word=="true","fixed predictions");
             Tests.Render(fixedBar.stage,Width,Height,"fixed");
+            fixedBar.Fold();
+            prefs.SelectionLookup=false;
+            SummonText("Please translate",false,true);Tests.Pump(370);
+            Tests.Check(fixedBar.live && fixedBar.input.SelectedText=="Please translate" && fixedBar.choices.Count==0 &&
+                fixedBar.aiJob==null && fixedBar.translating==null && fixedBar.offlineText==null && !fixedBar.IsVisible,"OCR enters translation, selected and unsent");
+            prefs.SelectionLookup=true;
             fixedBar.Fold();prefs.LookupX=750;prefs.LookupY=900;Summon();
             Tests.Check(fixedBar.layout.Up && fixedBar.input.Text=="" && !fixedBar.moving,"custom position immediate reopen");
             fixedBar.Fold();

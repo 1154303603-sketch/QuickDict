@@ -428,6 +428,9 @@ class Tests {
     static int Main(string[] args) {
         try {
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            if(args.Length>0 && args[0]=="optional") {
+                OptionalTests.Run(args);return 0;
+            }
             if(args.Length>0 && args[0]=="tasks") {
                 UI.Theme(1);new Settings(new Preferences(),delegate{},delegate{}).CheckTasks();return 0;
             }

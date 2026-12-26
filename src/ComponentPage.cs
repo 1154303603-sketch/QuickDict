@@ -16,9 +16,14 @@ namespace QuickDict {
         TextBlock packNote;
         ProgressBar packProgress;
         StackPanel packRows;
-        void ShowComponents(){
+        Action componentBack;
+        string componentFocus;
+        void ShowComponents(){OpenComponents(null,ShowStartup);}
+        void ReturnFromComponents(){(componentBack??ShowStartup)();}
+        void OpenComponents(string key,Action back){
+            componentFocus=key;componentBack=back;
             var page=componentPage=new StackPanel{Margin=new Thickness(24,16,24,12)};
-            page.Children.Add(PageHeader("组件管理",ShowStartup));
+            page.Children.Add(PageHeader("组件管理",ReturnFromComponents));
             packRows=new StackPanel();
             page.Children.Add(packRows);
             packProgress=new ProgressBar{Minimum=0,Maximum=1,Height=4,Visibility=Visibility.Collapsed,Foreground=UI.Ink,Background=UI.Line,BorderThickness=new Thickness(0)};
@@ -48,15 +53,16 @@ namespace QuickDict {
             }
             row.Margin=new Thickness(0,12,0,0);
             packRows.Children.Add(row);
-            packRows.Children.Add(Label("可选组件"));
+            packRows.Children.Add(HelpHeading("可选组件","如何迁移组件",TransferGuide));
             long total=0;
-            foreach(string name in new[]{"translation","voice","runtime"}) {
+            foreach(string name in new[]{"translation","hy","ocr","voice","runtime"}.OrderBy(x=>x==componentFocus?0:1)) {
                 string k=name;
                 bool installed=Packs.Present(Packs.Root,k);
-                string line=installed?"已安装":"未安装";
+                string line=installed?"已安装":k=="hy"?"未安装  ·  约 443 MB":k=="ocr"?"未安装  ·  约 34 MB":"未安装";
                 try {
                     var m=Packs.Receipt(Packs.Root,k).Index;
                     long size=m.files.Sum(x=>installed?x.size:x.packed);
+                    if(m.asset!=null)size+=m.asset.Length;
                     if(installed)total+=size;
                     line+="  ·  "+m.version+"  ·  "+(installed?"":"约 ")+UpdateService.Size(size);
                 }catch{if(installed)line+="  ·  请重新导入";}
@@ -72,27 +78,35 @@ namespace QuickDict {
                     if(!remove.IsEnabled)remove.Opacity=.35;
                     UI.Add(item,remove,1);
                 }
-                var action=PackButton(installed?"检查更新":"安装",()=>jobs.Enqueue(k,(installed?"检查更新 · ":"安装")+Packs.Title(k),
+                Action install=()=>jobs.Enqueue(k,(installed?"检查更新 · ":"安装")+Packs.Title(k),
                     async (ct,report,write)=>{
                         if(!installed && Packs.Present(Packs.Root,k))return Packs.Title(k)+"已安装";
                         bool changed=await Packs.Acquire(Packs.Root,Packs.Root,k,installed,ct,report,write);
                         return Packs.Title(k)+(changed?"已安装":"已是最新版本");
-                    }),!installed);
+                    });
+                var action=PackButton(installed?"检查更新":"安装",delegate{
+                    if(k!="hy" || installed){install();return;}
+                    var license=UI.Button(Center("查看模型许可 ↗",14,UI.Link,true),delegate{
+                        try{System.Diagnostics.Process.Start("https://huggingface.co/tencent/Hy-MT1.5-1.8B-1.25bit/blob/main/LICENSE");}
+                        catch{packNote.Text="无法打开模型许可页面";}
+                    },"查看模型许可",36);
+                    Ask("安装 Hy 1.5？","将从 Hugging Face 下载模型，约 443 MB。模型在本机运行，内存占用较高。许可不适用于欧盟、英国和韩国。","同意并安装",install,"取消",license);
+                },!installed);
                 action.IsEnabled=!jobs.Contains(k);action.Opacity=action.IsEnabled?1:.45;
                 UI.Add(item,action,2);
-                var card=Card(item);card.Padding=new Thickness(12,9,8,9);
+                var card=Card(item);if(k==componentFocus)card.BorderBrush=UI.Link;card.Padding=new Thickness(12,9,8,9);
                 card.Margin=new Thickness(0,0,0,8);packRows.Children.Add(card);
             }
             if(!Packs.Local || !Packs.Voice){
-                var all=PackButton("安装全部缺少的组件",()=>jobs.Enqueue("all","安装缺少的组件",async (ct,progress,write)=>{
-                    foreach(string k in Packs.Names)if(!Packs.Present(Packs.Root,k))
+                var all=PackButton("安装缺少的基础组件",()=>jobs.Enqueue("all","安装缺少的组件",async (ct,progress,write)=>{
+                    foreach(string k in Packs.Basic)if(!Packs.Present(Packs.Root,k))
                         await Packs.Acquire(Packs.Root,Packs.Root,k,false,ct,progress,write);
                     return "组件安装完成";
                 }));
                 all.IsEnabled=!jobs.Contains("all");all.Opacity=all.IsEnabled?1:.45;
                 packRows.Children.Add(all);
             }
-            packRows.Children.Add(LookupHint("组件占用 "+UpdateService.Size(total)+"。离线翻译和在线语音共用运行库，会自动安装。卸载组件不会清除个人设置。"));
+            packRows.Children.Add(LookupHint("组件占用 "+UpdateService.Size(total)+"。OPUS-MT 和 Edge 语音共用运行库，会自动安装。卸载组件不会清除个人设置。"));
         }
         void ShowPackProgress(){
             if(packNote==null)return;

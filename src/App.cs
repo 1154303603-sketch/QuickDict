@@ -26,6 +26,22 @@ namespace QuickDict {
         public bool AutoUpdate=true;
         public string Notified="";
         public int Shortcut=LookupShortcut.Initial;
+        public const int OcrDefault=LookupShortcut.Enabled|0x014f;
+        public int OcrKey=OcrDefault, HyIdle=1;
+        public bool OcrEnabled=true,OcrEnhanced,OcrHold=true,UseHy,HyPreload;
+        public bool PreferHy {get{return Packs.Hy && (UseHy || !Packs.Local);}}
+        OfflineWorker worker;
+        TranslationCache secondCache;
+        public OfflineWorker Hy {get{return worker??(worker=new OfflineWorker(HyIdle));}}
+        public TranslationCache HyResults {get{return secondCache??(secondCache=new TranslationCache());}}
+        public void StopOptional(){
+            if(worker!=null)worker.Stop();
+            worker=null;secondCache=null;
+        }
+        public void ConfigureOptional(){
+            if(!Packs.Hy){StopOptional();return;}
+            if(worker!=null || (HyPreload && PreferHy))Hy.Configure(this);
+        }
         public bool ShowOrb=true, FixedLookup, PreferAi, AiTranslation;
         public bool AiEnabled {get{return AiTranslation && Ai.Ready;}}
         public bool UseFixedLookup {get{return !ShowOrb || FixedLookup;}}
@@ -50,6 +66,14 @@ namespace QuickDict {
                 DoublePressMs=Clamp(Read(k,"DoublePressMs",400),MinDoubleMs,MaxDoubleMs);
                 if (Read(k,"LayoutVersion",0)==0 && Size==54) Size=DefaultSize;
                 Online=Read(k,"Online",0)==1;
+                OcrEnabled=Read(k,"OcrEnabled",1)!=0;
+                OcrHold=Read(k,"OcrHold",1)!=0;
+                OcrEnhanced=Read(k,"OcrEnhanced",0)!=0;
+                int ocr=Read(k,"OcrKey",OcrDefault);
+                if(LookupShortcut.Valid(ocr))OcrKey=ocr|LookupShortcut.Enabled;
+                UseHy=Read(k,"UseHy",0)!=0;
+                HyIdle=Clamp(Read(k,"HyIdle",1),0,2);
+                HyPreload=Read(k,"HyPreload",0)!=0;
                 int combo=Read(k,"LookupShortcut",LookupShortcut.Initial);
                 if(LookupShortcut.Valid(combo)) Shortcut=combo|LookupShortcut.Enabled;
                 ShowOrb=Read(k,"ShowOrb",1)!=0;
@@ -99,6 +123,15 @@ namespace QuickDict {
                     k.SetValue("LookupZoom",LookupZoom);
                     k.SetValue("AlwaysOnTop",AlwaysOnTop?1:0);
                     k.SetValue("Spelling",Spelling?1:0);
+                    k.SetValue("OcrKey",OcrKey);
+                    k.SetValue("OcrEnabled",OcrEnabled?1:0);
+                    k.SetValue("OcrEnhanced",OcrEnhanced?1:0);
+                    k.SetValue("OcrHold",OcrHold?1:0);
+                    if(Packs.Hy){
+                        k.SetValue("UseHy",UseHy?1:0);
+                        k.SetValue("HyIdle",HyIdle);
+                        k.SetValue("HyPreload",HyPreload?1:0);
+                    }
                     k.SetValue("SelectionLookup",SelectionLookup?1:0);
                     k.SetValue("DoubleEnter",DoubleEnter?1:0);
                     k.SetValue("DoublePressMs",DoublePressMs);
@@ -139,7 +172,12 @@ namespace QuickDict {
         readonly Preferences prefs=new Preferences();
         Floating floating;
         Settings settings;
-        LookupShortcut shortcut;
+        LookupShortcut shortcut,ocrShortcut;
+        void ApplyOptions(){
+            ocrShortcut.Apply(prefs.OcrEnabled?prefs.OcrKey:prefs.OcrKey & ~LookupShortcut.Enabled,null);
+            floating.ApplyPreferences();
+            prefs.ConfigureOptional();
+        }
         Forms.NotifyIcon tray;
         UpdateService updates;
         readonly ComponentJobs jobs=new ComponentJobs();
@@ -151,9 +189,14 @@ namespace QuickDict {
             floating = new Floating(prefs);
             floating.Start();
             shortcut=new LookupShortcut(floating,prefs.Shortcut,delegate {
-                if(settings!=null && settings.FinishCurrentShortcut()) return;
+                if(settings!=null && settings.FinishCurrentShortcut(prefs.Shortcut)) return;
                 floating.SummonShortcut();
             });
+            ocrShortcut=new LookupShortcut(floating,prefs.OcrEnabled?prefs.OcrKey:prefs.OcrKey & ~LookupShortcut.Enabled,delegate {
+                if(settings!=null && settings.FinishCurrentShortcut(prefs.OcrKey))return;
+                floating.StartOcr(false);
+            },0x5146);
+            prefs.ConfigureOptional();
             tray = new Forms.NotifyIcon {Icon=System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath),
                 Text="QuickDict · 单击打开菜单",Visible=true};
             tray.MouseClick += delegate(object sender,Forms.MouseEventArgs args) {
@@ -169,7 +212,7 @@ namespace QuickDict {
             jobs.BeforeWrite=floating.StopWorkers;
             jobs.AfterWrite=()=>{
                 if(prefs.Online && !Packs.Voice){prefs.Online=false;prefs.Save();}
-                floating.ApplyPreferences();
+                ApplyOptions();
             };
             updates.InstallBlocked=()=>jobs.Active || Packs.Busy;
             updates.Idle=()=>settings==null && !menuOpen && floating.UpdateIdle;
@@ -205,7 +248,7 @@ namespace QuickDict {
         }
         void OpenSettings() {
             if (settings==null) {
-                settings=new Settings(prefs,floating.ApplyPreferences,floating.DeferLighting,shortcut);
+                settings=new Settings(prefs,ApplyOptions,floating.DeferLighting,shortcut,ocrShortcut);
                 settings.BindTasks(jobs,updates);
                 settings.Closed += delegate {settings=null;};
                 settings.Show();
@@ -224,6 +267,8 @@ namespace QuickDict {
             SystemEvents.UserPreferenceChanged -= SystemChanged;
             SystemEvents.DisplaySettingsChanged -= DisplayChanged;
             if (tray!=null) { tray.Visible=false; tray.Dispose(); }
+            prefs.StopOptional();
+            if(ocrShortcut!=null)ocrShortcut.Dispose();
             if (shortcut!=null) shortcut.Dispose();
             if (floating!=null) floating.Cleanup();
             base.OnExit(e);

@@ -25,8 +25,9 @@ namespace QuickDict {
         void TasksChanged(){
             TaskProgress();RefreshPacks();
             if(refreshUpdate!=null)refreshUpdate();
-            if(!jobs.Active && translationSettingsPage!=null && scroll.Content==translationSettingsPage && languageTab!=0)
-                ShowLanguage(languageTab);
+            if(!jobs.Active && translationSettingsPage!=null && scroll.Content==translationSettingsPage) ShowLanguage(languageTab);
+            else if(!jobs.Active && offlinePage!=null && scroll.Content==offlinePage)ShowOffline();
+            else if(!jobs.Active && ocrPage!=null && scroll.Content==ocrPage)RefreshOcrEngines();
         }
         int languageTab;
         void TaskProgress(){
@@ -107,7 +108,7 @@ namespace QuickDict {
         }
         // All confirmations in Settings share this sheet. The overlay never
         // leaves the rounded frame or replaces the page underneath.
-        void Ask(string title,string detail,string confirm,Action yes,string cancel="取消"){
+        void Ask(string title,string detail,string confirm,Action yes,string cancel="取消",FrameworkElement extra=null){
             if(drawer!=null)return;
             drawer=new Grid();
             Grid.SetRowSpan(drawer,2);
@@ -119,7 +120,8 @@ namespace QuickDict {
             grip.Margin=new Thickness(0,0,0,18);body.Children.Add(grip);
             body.Children.Add(Center(title,19,UI.Ink,true));
             var note=Center(detail,14,UI.Muted);
-            note.Margin=new Thickness(0,8,0,20);body.Children.Add(note);
+            note.Margin=new Thickness(0,8,0,extra==null?20:4);body.Children.Add(note);
+            if(extra!=null){extra.Margin=new Thickness(0,0,0,14);body.Children.Add(extra);}
             var row=UI.Columns(-1,12,-1);
             UI.Add(row,UI.Button(Center(cancel,14,UI.Ink,true),()=>HideDrawer(null),cancel,46,UI.Base,14,true,true));
             UI.Add(row,UI.Button(Center(confirm,14,UI.Paper,true),()=>HideDrawer(yes),confirm,46,UI.Ink,14,false,true),2);

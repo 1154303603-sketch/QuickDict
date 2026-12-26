@@ -206,7 +206,7 @@ namespace QuickDict {
                 Morph(true);
             }
             idleModel.Stop();
-            if(prefs.AiEnabled && (prefs.PreferAi || !Packs.Local)) {
+            if(prefs.AiEnabled && (prefs.PreferAi || !Packs.Offline)) {
                 armedText=text;queuedAi=false;RequestAi(text);
             } else TranslateSentence(text,Sentence.Language(text));
         }
@@ -226,6 +226,7 @@ namespace QuickDict {
             if(translator!=null) translator.Release();
         }
         void ResetEditor() {
+            temporaryHy=null;
             firstSearch=null;
             composing=false;
             StopTranslation();

@@ -149,8 +149,9 @@ namespace QuickDict {
 
     sealed partial class Floating {
         internal void StopWorkers() {
+            if(captureCancel!=null)captureCancel.Cancel();
             if(fixedBar!=null)fixedBar.StopWorkers();
-            CancelTranslation();speaker.Stop();
+            CancelTranslation();prefs.StopOptional();speaker.Stop();
             if(translator!=null)translator.Release();
             if(live) {ResetAi();output.Content=ManualActions();}
         }
@@ -167,7 +168,7 @@ namespace QuickDict {
             if(text.Length==0) {input.Focus();return;}
             if(!live && selection>=0 && selection<choices.Count) {Detail(choices[selection]);return;}
             if(live && enter && translating==null && (offlineText==text || showingAi)) {
-                if(prefs.AiEnabled && Packs.Local) SelectTranslation(!showingAi,false);
+                if(prefs.AiEnabled && Packs.Offline) SelectTranslation(!showingAi,false);
                 return;
             }
             if(armedText==text) {
@@ -181,8 +182,33 @@ namespace QuickDict {
             if(live) RunLive();else Query(true);
         }
         bool showingAi;
+        bool? temporaryHy;
+        bool UsingHy {get{return Packs.Hy && ((temporaryHy??prefs.PreferHy) || !Packs.Local);}}
+        bool BothOffline {get{return Packs.Local && Packs.Hy;}}
+        Button OfflineMenu(){
+            var picker=UI.ActionIcon("M6 9 L12 15 L18 9",delegate{},"临时选择离线引擎",15);
+            picker.Width=32;
+            picker.ToolTip=UsingHy?"Hy 1.5":"OPUS-MT";
+            picker.Click+=delegate{
+                var menu=new ContextMenu {PlacementTarget=picker,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom,
+                    Background=UI.Paper,Foreground=UI.Ink,BorderBrush=UI.Line,FontFamily=picker.FontFamily};
+                foreach(bool use in new[]{false,true}){
+                    bool requested=use;
+                    var item=new MenuItem{Header=use?"Hy 1.5":"OPUS-MT",IsChecked=UsingHy==use,Height=42,MinWidth=140};
+                    item.Click+=delegate{
+                        if(!live || !expanded || !BothOffline)return;
+                        if(!showingAi && UsingHy==requested && offlineText==input.Text.Trim())return;
+                        temporaryHy=requested;offlineText=null;
+                        SelectTranslation(false,false);
+                    };
+                    menu.Items.Add(item);
+                }
+                menu.IsOpen=true;
+            };
+            return picker;
+        }
         void SelectTranslation(bool ai,bool retry) {
-            if(ai?!prefs.AiEnabled:!Packs.Local) return;
+            if(ai?!prefs.AiEnabled:!Packs.Offline) return;
             firstSearch=null;
             string text=input.Text.Trim();
             if(composing || !expanded || !live || text.Length==0 || translating!=null) return;
@@ -212,10 +238,10 @@ namespace QuickDict {
             }
             for(int i=0;i<2;i++) {
                 bool ai=i==1;
-                var label=UI.Text(ai?"AI":"本地",14,selected==ai?UI.Ink:UI.Muted,selected==ai);
+                var label=UI.Text(ai?"在线":"离线",14,selected==ai?UI.Ink:UI.Muted,selected==ai);
                 label.HorizontalAlignment=HorizontalAlignment.Center;
                 var b=UI.Button(label,()=>SelectTranslation(ai,false),label.Text,40);
-                if(!ai && !Packs.Local) {b.IsEnabled=false;b.Opacity=.38;}
+                if(!ai && !Packs.Offline) {b.IsEnabled=false;b.Opacity=.38;}
                 b.MouseEnter+=delegate {b.Background=System.Windows.Media.Brushes.Transparent;};
                 UI.Add(grid,b,i);
             }
@@ -225,39 +251,47 @@ namespace QuickDict {
             return box;
         }
         UIElement ManualActions() {
-            if(!Packs.Local && !prefs.AiEnabled) {
-                var note=UI.Text("未安装离线翻译。请从托盘进入「通用 → 组件管理」安装，或在「查词、翻译与朗读 → 翻译」中配置模型。",15,UI.Muted);
+            if(!Packs.Offline && !prefs.AiEnabled) {
+                var note=UI.Text("离线翻译引擎未启用。请在「设置 → 翻译 → 离线翻译引擎」中选择引擎，或配置在线翻译。",15,UI.Muted);
                 note.TextWrapping=TextWrapping.Wrap;note.TextTrimming=TextTrimming.None;note.Margin=new Thickness(14,6,14,8);
                 return note;
             }
             if(!prefs.AiEnabled) {
-                var local=UI.Columns(-1,80);
+                var local=UI.Columns(-1,80,BothOffline?36:0);
                 local.Margin=new Thickness(14,2,12,0);
                 UI.Add(local,UI.Text("按回车或点按翻译",14,UI.Muted));
                 var caption=UI.Text("翻译",14,UI.Ink,true);
                 caption.HorizontalAlignment=HorizontalAlignment.Center;
                 UI.Add(local,UI.Button(caption,()=>SelectTranslation(false,false),"翻译",40,UI.Base),1);
+                if(BothOffline)UI.Add(local,OfflineMenu(),2);
                 return local;
             }
-            var line=UI.Columns(-1,108,12);
+            var line=UI.Columns(-1,108,BothOffline?36:12);
             line.Margin=new Thickness(14,2,0,0);
             UI.Add(line,UI.Text("选择翻译方式，或按回车",14,UI.Muted));
             UI.Add(line,EngineChoice(null,false),1);
+            if(BothOffline)UI.Add(line,OfflineMenu(),2);
             return line;
         }
         async void TranslateSentence(string text,string direction,bool retry=false) {
             if(Packs.Busy){armedText=null;Status("组件正在维护");return;}
-            if(!Packs.Local) {armedText=null;queuedAi=false;ShowTranslation(ManualActions());return;}
+            if(!Packs.Offline) {armedText=null;queuedAi=false;ShowTranslation(ManualActions());return;}
             int id=++generation;
             speaker.Stop();Status("");
             choices.Clear();buttons.Clear();selection=-1;
-            if(translator==null) translator=new LocalTranslator(prefs.LocalResults);
+            bool hy=UsingHy;
+            if(!hy && translator==null)translator=new LocalTranslator(prefs.LocalResults);
+            string cached=hy?prefs.HyResults.Get(text):translator.Cached(text);
             if(retry) Status("正在重新翻译…");
-            else if(translator.Cached(text)==null) ShowTranslation(Message("正在本地翻译…"));
+            else if(cached==null) ShowTranslation(Message(hy?"正在使用 Hy 1.5 翻译…":"正在离线翻译…"));
             using(var job=new CancellationTokenSource()) {
                 translating=job;
                 try {
-                    var result=await translator.Translate(text,direction,job.Token,retry);
+                    string result;
+                    if(hy){
+                        result=!retry && cached!=null?cached:await prefs.Hy.Translate(text,direction,job.Token);
+                        if(!job.IsCancellationRequested)prefs.HyResults.Put(text,result);
+                    }else result=await translator.Translate(text,direction,job.Token,retry);
                     if(!job.IsCancellationRequested && id==generation && expanded && !closed) {
                         offlineText=text;
                         Status("");
@@ -285,17 +319,19 @@ namespace QuickDict {
             bool readResult=!chinese && !missing;
             bool slide=showingAi!=ai;
             showingAi=ai;
-            var widths=new List<double>{-1,prefs.AiEnabled?108:0,44};
+            var widths=new List<double>{-1,prefs.AiEnabled?108:0,BothOffline?32:0,44};
             if(readResult) widths.Add(44);
             widths.Add(44);
             var line=UI.Columns(widths.ToArray());
             string caption=chinese?"英语 → 中文":"中文 → 英语";
+            if(BothOffline && prefs.AiEnabled && prefs.LookupWidth<430)caption=chinese?"英 → 中":"中 → 英";
             UI.Add(line,UI.Text(caption,14,UI.Muted));
+            if(BothOffline)UI.Add(line,OfflineMenu(),2);
             if(prefs.AiEnabled) UI.Add(line,EngineChoice(ai,slide),1);
             UI.Add(line,UI.ActionIcon("M20 10 A8 8 0 1 0 19.2 16 M20 4 V10 H14",
-                ()=>SelectTranslation(ai,true),"重试",19),2);
+                ()=>SelectTranslation(ai,true),"重试",19),3);
             Action read=()=>speaker.SayText(result,false,Status);
-            int col=3;
+            int col=4;
             if(readResult) UI.Add(line,UI.ActionIcon(UI.Sound,read,"朗读译文",19),col++);
             if(!missing) UI.Add(line,UI.ActionIcon(CopyIcon,()=>CopyText(result,"译文"),"复制译文",19),col++);
             block.Children.Add(line);

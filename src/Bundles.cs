@@ -75,10 +75,12 @@ namespace QuickDict {
                 changes.Add(new UpdateFile{path=relative,hash=UpdatePackage.Digest(dest)});
             }
         }
-        internal void Install(ZipArchive zip,string root,CancellationToken token,Action<double> progress) {
+        internal void Install(ZipArchive zip,string root,CancellationToken token,Action<double> progress,string folder=null) {
             string stage=Temp(root);
             try {
                 var changes=Extract(zip,stage,root,token,progress);
+                token.ThrowIfCancellationRequested();
+                if(Index.asset!=null) Index.asset.Stage(root,folder,stage,changes,token);
                 token.ThrowIfCancellationRequested();
                 AddReceipt(stage,changes,Index.kind,Data,Signature);
                 UpdateInstall.Replace(root,stage,changes,delegate{});
@@ -87,16 +89,22 @@ namespace QuickDict {
     }
 
     static class Packs {
-        internal static readonly string[] Names={"runtime","translation","voice"};
-        internal static string Title(string k){return k=="runtime"?"共享运行库":k=="translation"?"离线翻译":"在线语音";}
+        internal static readonly string[] Basic={"runtime","translation","voice"};
+        internal static readonly string[] Names={"runtime","translation","voice","ocr","hy"};
+        internal static bool Offline {get{return Local || Hy;}}
+        internal static bool Hy {get{return Present(Root,"hy");}}
+        internal static bool Ocr {get{return Present(Root,"ocr");}}
+        internal static string Title(string k){return k=="hy"?"离线翻译 · Hy 1.5":k=="ocr"?"截图识别 · RapidOCR":k=="runtime"?"共享运行库":k=="translation"?"离线翻译 · OPUS-MT":"Edge 在线语音";}
         internal static volatile bool Busy;
         internal static string Root {get{return UpdateInstall.Root;}}
         internal static bool Local {get{return Present(Root,"translation");}}
         internal static bool Voice {get{return Present(Root,"voice");}}
         internal static bool Present(string root,string k) {
             Func<string,bool> has=s=>File.Exists(Path.Combine(root,s));
+            if(k=="hy")return has("hy/worker.exe") && has("hy/model.gguf") && has("assets/installed/hy.json") && has("assets/installed/hy.sig");
+            if(k=="ocr")return has("ocr/ocr.exe") && has("ocr/onnxruntime.dll") && has("ocr/det.onnx") && has("ocr/rec.onnx") && has("ocr/keys.txt");
             if(k=="runtime") return has("voice/python.exe") && has("voice/python315.dll") && has("voice/python315.zip");
-            if(!Present(root,"runtime"))return false;
+            if((k!="voice" && k!="translation") || !Present(root,"runtime"))return false;
             if(k=="voice")return has("voice/edge_tts/__init__.py") && has("voice/aiohttp/__init__.py");
             return has("translation/ctranslate2/ctranslate2.dll") &&
                 has("translation/translate-en_zh-1_9/model/model.bin") && has("translation/translate-zh_en-1_9/model/model.bin");
@@ -104,7 +112,7 @@ namespace QuickDict {
         internal static bool Owns(string k,string path) {
             if(k=="base")return path=="README.md"||path=="QuickDict.exe"||path=="translate.py"||path=="speak.py"||
                 (path.StartsWith("assets/") && !path.StartsWith("assets/installed/"));
-            if(k=="translation")return path.StartsWith("translation/");
+            if(k=="translation" || k=="ocr" || k=="hy")return path.StartsWith(k+"/");
             if(!path.StartsWith("voice/"))return false;
             return k=="runtime"?path.LastIndexOf('/')==5:k=="voice" && path.LastIndexOf('/')>5;
         }
@@ -130,14 +138,14 @@ namespace QuickDict {
                 string k=Identify(zip);
                 if(expected!=null && expected!=k)throw new InvalidDataException("组件类型不符");
                 var bundle=Bundle.Read(zip,k);
-                if(k!="runtime" && !Present(root,"runtime")) {
+                if((k=="translation" || k=="voice") && !Present(root,"runtime")) {
                     var runtime=Path.Combine(Path.GetDirectoryName(file),"runtime.qdpkg");
                     if(!File.Exists(runtime))throw new IOException("请先导入共享运行库 runtime.qdpkg，或将它放在同一目录");
                     Import(runtime,root,"runtime",ct,x=>{});
                 }
                 if(Present(root,k) && ReleaseNumber.IsUpgrade(Receipt(root,k).Index.version,bundle.Index.version))
                     throw new InvalidDataException("不能安装更旧的组件");
-                bundle.Install(zip,root,ct,progress);
+                bundle.Install(zip,root,ct,progress,Path.GetDirectoryName(Path.GetFullPath(file)));
             }
         }
         internal static void Export(string root,string folder,string k,CancellationToken ct) {
@@ -160,6 +168,7 @@ namespace QuickDict {
                         var bytes=ext=="json"?b.Data:b.Signature;dst.Write(bytes,0,bytes.Length);
                     }
                 }
+                if(b.Index.asset!=null)b.Index.asset.Export(root,folder,ct);
                 File.Move(temp,target);
             }finally{if(File.Exists(temp)) File.Delete(temp);}
         }
@@ -172,6 +181,7 @@ namespace QuickDict {
             bool clean=true;
             try {
                 var files=b.Index.files.Select(f=>f.path).Concat(new[]{"assets/installed/"+k+".json","assets/installed/"+k+".sig"});
+                if(b.Index.asset!=null)files=files.Concat(new[]{b.Index.asset.Relative});
                 foreach(var rel in files) {
                     UpdateInstall.CheckParents(root,rel);
                     string path=Path.Combine(root,rel),bak=Path.Combine(temp,rel);
@@ -182,10 +192,15 @@ namespace QuickDict {
             }catch{
                 clean=false;while(undo.Count>0)undo.Pop()();clean=true;throw;
             }finally{if(clean)Bundle.Clean(temp);}
+            if(k=="hy" || k=="ocr"){
+                var folder=Path.Combine(root,k);
+                try{if(Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())Directory.Delete(folder,false);}
+                catch(IOException){}catch(UnauthorizedAccessException){}
+            }
         }
         // Sibling packages work completely offline. No remote request until explicitly requested.
         internal static async Task<bool> Acquire(string root,string folder,string k,bool remote,CancellationToken ct,Action<string,double> progress,Action beforeWrite=null) {
-            if(k!="runtime" && !Present(root,"runtime"))
+            if((k=="translation" || k=="voice") && !Present(root,"runtime"))
                 await Acquire(root,folder,"runtime",remote,ct,progress,beforeWrite);
             string local=Path.Combine(folder,"Components",k+".qdpkg");
             string temp=null;
@@ -228,6 +243,13 @@ namespace QuickDict {
                             }
                         }
                     }
+                }
+                ct.ThrowIfCancellationRequested();
+                if(k=="hy" && temp!=null){
+                    ComponentAsset asset;
+                    using(var input=File.OpenRead(local))
+                    using(var zip=new ZipArchive(input,ZipArchiveMode.Read))asset=Bundle.Read(zip,k).Index.asset;
+                    if(!asset.Valid(root,ct))await asset.Fetch(temp,ct,progress);
                 }
                 ct.ThrowIfCancellationRequested();
                 if(beforeWrite!=null)beforeWrite();

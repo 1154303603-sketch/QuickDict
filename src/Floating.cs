@@ -126,6 +126,18 @@ namespace QuickDict {
             stage.Children.Add(capsule);
             stage.Children.Add(orb);
             orb.MouseLeftButtonDown += Press;
+            orb.MouseRightButtonUp+=delegate(object sender,MouseButtonEventArgs e){
+                // Start on release so the same right click cannot dismiss the capture sheet.
+                if(!OrbOcrEnabled || pointerDown || dragging || moving || docking || expanded || capturing)return;
+                e.Handled=true;
+                DiscardOrbRead();
+                StartOcr(true);
+            };
+            holdOcr.Tick+=delegate{
+                holdOcr.Stop();
+                if(!pointerDown || dragging || !OrbOcrEnabled || resumeDock)return;
+                EndPointer(false);orb.ReleaseMouseCapture();StartOcr(true);
+            };
             orb.PreviewStylusDown+=delegate {BeginOrbRead();};
             orb.PreviewTouchDown+=delegate {BeginOrbRead();};
             orb.MouseMove += Drag;
@@ -156,7 +168,7 @@ namespace QuickDict {
             SyncOrb();
         }
         void SyncOrb() {
-            if(!started || closed || prefs.ShowOrb==IsVisible) return;
+            if(!started || closed || pickingArea || prefs.ShowOrb==IsVisible) return;
             if(!prefs.ShowOrb) {
                 ++shortcutEpoch;
                 summonPending=false;pendingSelection=null;
@@ -266,6 +278,7 @@ namespace QuickDict {
             BeginOrbRead();
             if(!orb.CaptureMouse()) {DiscardOrbRead();return;}
             pointerDown=true;
+            if(OrbOcrEnabled)holdOcr.Start();
             ++shortcutEpoch;
             resumeDock=docking;
             CancelDock();
@@ -288,7 +301,7 @@ namespace QuickDict {
             Point pointer=CursorPosition(e);
             Vector delta=pointer-press;
             if (!dragging && delta.Length<5) return;
-            if(!dragging) {dragging=true;DiscardOrbRead();FollowMotion();}
+            if(!dragging) {holdOcr.Stop();dragging=true;DiscardOrbRead();FollowMotion();}
             double dy=origin.Y+delta.Y-center.Y;
             TiltTo(28*Math.Tanh(dy/6)+16*Math.Sin((pointer.Y-origin.Y)/75));
             MoveOrb(Placement.Free(Area(pointer),origin+delta,prefs.Size));
@@ -351,7 +364,7 @@ namespace QuickDict {
             // ReleaseMouseCapture can synchronously raise LostMouseCapture.
             // Consume this press once before either path can start a spring.
             if(!pointerDown) return;
-            pointerDown=false;
+            pointerDown=false;holdOcr.Stop();
             bool click=released && !dragging;
             if(!click) DiscardOrbRead();
             bool returnToEdge=dragging || resumeDock;
@@ -552,7 +565,8 @@ namespace QuickDict {
                 if(!expanded && summonPending) {
                     summonPending=false;
                     string pending=pendingSelection;pendingSelection=null;
-                    SummonText(pending);return;
+                    bool capture=pendingOcr;pendingOcr=false;
+                    SummonText(pending,false,capture);return;
                 }
                 if(!expanded && IsVisible) {FollowMotion();SampleLighting();}
             };
@@ -900,6 +914,7 @@ namespace QuickDict {
             if (text!=Speaker.Busy) messageTimer.Start();
         }
         public void Cleanup() {
+            holdOcr.Stop();if(captureCancel!=null)captureCancel.Cancel();
             ++shortcutEpoch;DiscardOrbRead();
             pinWatch.Stop();
             if(fixedBar!=null) {fixedBar.Cleanup();fixedBar=null;}

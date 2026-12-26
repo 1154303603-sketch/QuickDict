@@ -7,7 +7,7 @@ using System.Windows.Shapes;
 
 namespace QuickDict {
     sealed partial class Floating {
-        internal bool UpdateIdle {get{return !expanded && !moving && !pointerDown && !docking &&
+        internal bool UpdateIdle {get{return !capturing && !expanded && !moving && !pointerDown && !docking &&
             (fixedBar==null || fixedBar.UpdateIdle);}}
     }
     sealed partial class Settings {

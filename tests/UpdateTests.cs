@@ -11,6 +11,31 @@ namespace QuickDict {
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern int GetMenuItemCount(IntPtr menu);
         public void CheckUpdates() {
+            // Stop before capture and never show a selection overlay in tests.
+            Packs.Busy=true;
+            try{
+                foreach(bool enabled in new[]{true,false})foreach(bool gestures in new[]{true,false}){
+                    prefs.OcrEnabled=enabled;prefs.OcrHold=gestures;
+                    var rightClick=new MouseButtonEventArgs(Mouse.PrimaryDevice,0,MouseButton.Right){RoutedEvent=UIElement.MouseRightButtonUpEvent};
+                    orb.RaiseEvent(rightClick);
+                    Tests.Check(rightClick.Handled==(enabled && gestures) && !capturing && !expanded,"orb OCR switches");
+                }
+            }finally{Packs.Busy=false;prefs.OcrEnabled=true;prefs.OcrHold=true;}
+            // Never capture the desktop or open the picker during tests.
+            bool visited=false;
+            var cancel=PickOcrArea(shortcutEpoch,System.Threading.CancellationToken.None,delegate{
+                SummonShortcut();
+                visited=pickingArea && !IsVisible && !pinWatch.IsEnabled && !expanded;
+                return null;
+            });
+            Tests.Pump(180);
+            Tests.Check(cancel.IsCompleted && cancel.Result==null && visited && !pickingArea && !IsVisible &&
+                prefs.ShowOrb,"cancel restores capture state without changing the orb preference");
+            using(var stop=new System.Threading.CancellationTokenSource()){
+                var interrupted=PickOcrArea(shortcutEpoch,stop.Token,delegate{throw new InvalidOperationException();});
+                stop.Cancel();Tests.Pump(120);
+                Tests.Check(interrupted.IsCanceled && !pickingArea && !IsVisible,"interruption clears capture state");
+            }
             var refresh=new SceneRefresh();
             refresh.Schedule(0,350);
             Tests.Check(!refresh.Take(300) && refresh.Take(350),"wait for minimize animation");
@@ -98,6 +123,8 @@ namespace QuickDict {
                     var items=menu.MenuItems;
                     Tests.Check(GetMenuItemCount(menu.Handle)==4 && items[0].Text==(i!=1?"隐藏悬浮窗":"显示悬浮窗")
                         && items[1].Text=="设置" && items[2].Text=="-" && items[3].Text=="退出 QuickDict","native menu items");
+                    foreach(System.Windows.Forms.MenuItem item in items)
+                        Tests.Check(!item.OwnerDraw,"Windows draws all tray menu rows");
                     TrayMenu.Execute(menu,0);
                     Tests.Check(selected==-1,"cancel native menu");
                     TrayMenu.Execute(menu,GetMenuItemID(menu.Handle,i==2?3:i));
