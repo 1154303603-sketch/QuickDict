@@ -93,7 +93,7 @@ namespace QuickDict {
             Tests.Pump(390);
             var about=(StackPanel)scroll.Content;
             var sections=(Grid)((Border)about.Children[5]).Child;
-            Tests.Check(((TextBlock)((StackPanel)about.Children[3]).Children[0]).Text=="作者：Codex & DSH","author");
+            Tests.Check(about.Children[3] is Grid,"website links immediately follow the app name");
             Tests.Check((Uri)Tests.FindButton(about,"官方网站").Tag==new Uri(Site) &&
                 (Uri)Tests.FindButton(about,"使用文档").Tag==new Uri(Docs),"website and guide links");
             Tests.Check(VocabularyLabel().Contains("770,106") && BuildLabel()=="版本 "+Release.Version &&

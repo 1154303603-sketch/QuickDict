@@ -27,11 +27,6 @@ namespace QuickDict {
             var name=UI.Text("QuickDict",25,UI.Ink,true);
             name.HorizontalAlignment=HorizontalAlignment.Center;
             page.Children.Add(name);
-            var author=UI.Text("作者：Codex & DSH",14,UI.Muted);
-            author.HorizontalAlignment=HorizontalAlignment.Center;
-            author.Margin=new Thickness(0,2,0,0);
-            var info=new StackPanel();
-            info.Children.Add(author);
             var links=UI.Columns(0,1,0);
             links.HorizontalAlignment=HorizontalAlignment.Center;
             links.Margin=new Thickness(0,0,0,6);
@@ -39,8 +34,7 @@ namespace QuickDict {
             var separator=UI.Box(UI.Line,0);separator.Height=13;
             UI.Add(links,separator,1);
             UI.Add(links,HelpLink("使用文档",Docs,36),2);
-            info.Children.Add(links);
-            page.Children.Add(info);
+            page.Children.Add(links);
             var details=UI.Columns(-1,1,-1);
             var build=UI.Text(BuildLabel(),14);
             var count=UI.Text(VocabularyLabel(),14);
