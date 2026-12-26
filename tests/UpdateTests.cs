@@ -52,6 +52,21 @@ namespace QuickDict {
                     Tests.Check(rightClick.Handled==(enabled && gestures) && !capturing && !expanded,"orb OCR switches");
                 }
             }finally{Packs.Busy=false;prefs.OcrEnabled=true;prefs.OcrHold=true;}
+            // Never capture the desktop or open the picker during tests.
+            bool visited=false;
+            var cancel=PickOcrArea(shortcutEpoch,System.Threading.CancellationToken.None,delegate{
+                SummonShortcut();
+                visited=pickingArea && !IsVisible && !pinWatch.IsEnabled && !expanded;
+                return null;
+            });
+            Tests.Pump(180);
+            Tests.Check(cancel.IsCompleted && cancel.Result==null && visited && !pickingArea && !IsVisible &&
+                prefs.ShowOrb,"cancel restores capture state without changing the orb preference");
+            using(var stop=new System.Threading.CancellationTokenSource()){
+                var interrupted=PickOcrArea(shortcutEpoch,stop.Token,delegate{throw new InvalidOperationException();});
+                stop.Cancel();Tests.Pump(120);
+                Tests.Check(interrupted.IsCanceled && !pickingArea && !IsVisible,"interruption clears capture state");
+            }
             var refresh=new SceneRefresh();
             refresh.Schedule(0,350);
             Tests.Check(!refresh.Take(300) && refresh.Take(350),"wait for minimize animation");

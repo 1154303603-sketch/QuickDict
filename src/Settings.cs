@@ -284,7 +284,7 @@ namespace QuickDict {
             voiceHint=UI.Text("",12,UI.Muted);voiceHint.TextWrapping=TextWrapping.Wrap;
             Hint(); voiceHint.Margin=new Thickness(0,10,0,1);
             if(Packs.Voice)sound.Children.Add(voiceHint);
-            else sound.Children.Add(InstallLink("Edge 在线语音组件未安装。","voice"));
+            else sound.Children.Add(SettingsLink("Edge 在线语音组件未安装。","安装","安装"+Packs.Title("voice"),()=>OpenComponents("voice",()=>ShowLanguage(2))));
             var note=UI.Text("仅英文词条、英文原文和英文译文支持朗读，中文不提供发音。",12,UI.Muted);
             note.TextWrapping=TextWrapping.Wrap; note.Margin=new Thickness(0,8,0,1);
             sound.Children.Add(note);

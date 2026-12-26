@@ -252,10 +252,10 @@ namespace QuickDict {
             Tests.Check(scroll.Content==translationSettingsPage,"AI returns to translation settings");
             Tests.FindButton(translationSettingsPage,"离线翻译引擎").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(360);
             Tests.Check(scroll.Content==offlinePage && !prefs.HyPreload && !prefs.UseHy && scroll.ScrollableWidth==0 &&
-                !Tests.FindButton(offlinePage,"OPUS-MT").IsEnabled && !Tests.FindButton(offlinePage,"混元 1.5").IsEnabled &&
+                !Tests.FindButton(offlinePage,"OPUS-MT").IsEnabled && !Tests.FindButton(offlinePage,"Hy 1.5").IsEnabled &&
                 !Tests.FindButton(offlinePage,"启动时预加载").IsVisible,"absent model listed but disabled");
             Tests.Render((Border)Content,Width,Height,"offline-"+suffix);
-            Tests.FindButton(offlinePage,"安装离线翻译 · 混元 1.5").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.FindButton(offlinePage,"安装离线翻译 · Hy 1.5").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Check(scroll.Content==componentPage && componentFocus=="hy" && !jobs.Active,"model link targets Hunyuan without downloading");
             ReturnFromComponents();Tests.Pump(350);
             Tests.Check(scroll.Content==offlinePage,"back to offline engines");
@@ -266,11 +266,15 @@ namespace QuickDict {
             Tests.Check(alternate,"can select installed alternative");
             Tests.FindButton(engines,"first").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Tests.Check(!alternate,"can restore first engine");
-            Tests.FindButton(translationSettingsPage,"安装离线翻译 · OPUS-MT").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.FindButton(translationSettingsPage,"启用离线翻译引擎").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
+            Tests.Check(scroll.Content==offlinePage && !jobs.Active,"enable opens the engine chooser, not a download");
+            Tests.FindButton(offlinePage,"安装离线翻译 · OPUS-MT").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Check(scroll.Content==componentPage && componentFocus=="translation" && !jobs.Active,"install opens components without downloading");
             Tests.Render((Border)Content,Width,Height,"install-"+suffix);
             Tests.Check(scroll.VerticalOffset==0,"installation target starts in view");
             ReturnFromComponents();Tests.Pump(350);
+            Tests.Check(scroll.Content==offlinePage,"OPUS returns to engine chooser");
+            Tests.FindButton(offlinePage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Check(scroll.Content==translationSettingsPage,"back to translation");
             Close();
         }

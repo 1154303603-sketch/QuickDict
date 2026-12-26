@@ -188,13 +188,13 @@ namespace QuickDict {
         Button OfflineMenu(){
             var picker=UI.ActionIcon("M6 9 L12 15 L18 9",delegate{},"临时选择离线引擎",15);
             picker.Width=32;
-            picker.ToolTip=UsingHy?"混元 1.5":"OPUS-MT";
+            picker.ToolTip=UsingHy?"Hy 1.5":"OPUS-MT";
             picker.Click+=delegate{
                 var menu=new ContextMenu {PlacementTarget=picker,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom,
                     Background=UI.Paper,Foreground=UI.Ink,BorderBrush=UI.Line,FontFamily=picker.FontFamily};
                 foreach(bool use in new[]{false,true}){
                     bool requested=use;
-                    var item=new MenuItem{Header=use?"混元 1.5":"OPUS-MT",IsChecked=UsingHy==use,Height=42,MinWidth=140};
+                    var item=new MenuItem{Header=use?"Hy 1.5":"OPUS-MT",IsChecked=UsingHy==use,Height=42,MinWidth=140};
                     item.Click+=delegate{
                         if(!live || !expanded || !BothOffline)return;
                         if(!showingAi && UsingHy==requested && offlineText==input.Text.Trim())return;
@@ -252,7 +252,7 @@ namespace QuickDict {
         }
         UIElement ManualActions() {
             if(!Packs.Offline && !prefs.AiEnabled) {
-                var note=UI.Text("未安装离线翻译。请从托盘进入「通用 → 组件管理」安装，或在「翻译 → 在线翻译」中配置模型。",15,UI.Muted);
+                var note=UI.Text("离线翻译引擎未启用。请在「设置 → 翻译 → 离线翻译引擎」中选择引擎，或配置在线翻译。",15,UI.Muted);
                 note.TextWrapping=TextWrapping.Wrap;note.TextTrimming=TextTrimming.None;note.Margin=new Thickness(14,6,14,8);
                 return note;
             }
@@ -283,7 +283,7 @@ namespace QuickDict {
             if(!hy && translator==null)translator=new LocalTranslator(prefs.LocalResults);
             string cached=hy?prefs.HyResults.Get(text):translator.Cached(text);
             if(retry) Status("正在重新翻译…");
-            else if(cached==null) ShowTranslation(Message(hy?"正在使用混元翻译…":"正在离线翻译…"));
+            else if(cached==null) ShowTranslation(Message(hy?"正在使用 Hy 1.5 翻译…":"正在离线翻译…"));
             using(var job=new CancellationTokenSource()) {
                 translating=job;
                 try {

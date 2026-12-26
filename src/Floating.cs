@@ -168,7 +168,7 @@ namespace QuickDict {
             SyncOrb();
         }
         void SyncOrb() {
-            if(!started || closed || prefs.ShowOrb==IsVisible) return;
+            if(!started || closed || pickingArea || prefs.ShowOrb==IsVisible) return;
             if(!prefs.ShowOrb) {
                 ++shortcutEpoch;
                 summonPending=false;pendingSelection=null;

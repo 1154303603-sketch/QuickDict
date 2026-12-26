@@ -20,8 +20,29 @@ namespace QuickDict {
     sealed partial class Floating {
         readonly DispatcherTimer holdOcr=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(560)};
         bool OrbOcrEnabled {get{return prefs.OcrEnabled && prefs.OcrHold;}}
-        bool capturing;
+        bool capturing,pickingArea;
         CancellationTokenSource captureCancel;
+        // Hide both HWNDs before freezing the desktop. Stage opacity alone leaves
+        // the native glass backdrop visible and the pin timer can raise it again.
+        async Task<Bitmap> PickOcrArea(int ticket,CancellationToken token,Func<Bitmap> pick){
+            bool restore=IsVisible;
+            pickingArea=true;
+            try{
+                StopLighting();
+                if(restore)Hide();
+                UpdateGlass();
+                await Task.Delay(55,token);
+                if(ticket!=shortcutEpoch || closed || !prefs.OcrEnabled)return null;
+                return pick();
+            }finally{
+                pickingArea=false;
+                if(!closed && restore && prefs.ShowOrb){
+                    Show(); // ShowActivated is false. IsVisibleChanged restores pinning and glass.
+                    StartLighting();
+                    if(backdrop==null)InitializeGlass();
+                }else if(!closed)SyncOrb();
+            }
+        }
         internal async void StartOcr(bool fromOrb){
             if(capturing || closed || pointerDown || !prefs.OcrEnabled || (fromOrb && !OrbOcrEnabled) || Packs.Busy)return;
             capturing=true;
@@ -32,17 +53,7 @@ namespace QuickDict {
                 if(fixedBar!=null && fixedBar.expanded)fixedBar.Fold();
                 for(int i=0;moving && i<45;i++)await Task.Delay(16,source.Token);
                 if(closed || ticket!=shortcutEpoch || moving)return;
-                Bitmap crop;
-                var old=stage.Opacity;
-                try{
-                    stage.Opacity=0;StopLighting();
-                    await Task.Delay(55,source.Token);
-                    if(ticket!=shortcutEpoch || closed)return;
-                    crop=CaptureSheet.Pick();
-                }finally{
-                    stage.Opacity=old;
-                    if(!closed && IsVisible && !expanded)StartLighting();
-                }
+                var crop=await PickOcrArea(ticket,source.Token,CaptureSheet.Pick);
                 if(crop==null)return;
                 using(crop){
                     if(closed || ticket!=shortcutEpoch || !prefs.OcrEnabled || Packs.Busy)return;

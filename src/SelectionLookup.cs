@@ -116,7 +116,7 @@ namespace QuickDict {
             pressSelection=null;
             pressSource=IntPtr.Zero;
         }
-        public void SummonShortcut() {LookupGesture(false);}
+        public void SummonShortcut() {if(!pickingArea)LookupGesture(false);}
         void LookupGesture(bool orbTap) {
             var foreground=GetForegroundWindow();
             var early=orbTap?pressSelection:null;

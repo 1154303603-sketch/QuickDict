@@ -3,11 +3,10 @@ using System.Windows;
 using System.Windows.Controls;
 namespace QuickDict {
     sealed partial class Settings {
-        FrameworkElement InstallLink(string message,string key,Action back=null){
-            int tab=languageTab;
+        FrameworkElement SettingsLink(string message,string caption,string name,Action open){
             var panel=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,3,0,0)};
             panel.Children.Add(UI.Text(message,13,UI.Muted));
-            panel.Children.Add(UI.Button(Center("安装",13,UI.Link,true),()=>OpenComponents(key,back??(()=>ShowLanguage(tab))),"安装"+Packs.Title(key),34));
+            panel.Children.Add(UI.Button(Center(caption,13,UI.Link,true),open,name,34));
             ((Button)panel.Children[1]).Width=48;
             return panel;
         }
@@ -64,13 +63,13 @@ namespace QuickDict {
             var reveal=OptionDetails(options,useHy);
             page.Children.Add(EngineCard(
                 new Engine("OPUS-MT","轻量，适合快速翻译短句","translation",Packs.Local),
-                new Engine("混元 1.5","本地大模型，首次加载较慢，占用内存较多","hy",Packs.Hy),
+                new Engine("Hy 1.5","本地大模型，首次加载较慢，占用内存较多","hy",Packs.Hy),
                 useHy,hy=>{prefs.UseHy=hy;RevealDetails(reveal,hy);resized();Save();},ShowOffline));
-            options.Children.Add(Label("混元 1.5"));
+            options.Children.Add(Label("Hy 1.5"));
             var config=new StackPanel();
             config.Children.Add(LookupOption("启动时预加载",()=>prefs.HyPreload,delegate{
                 prefs.HyPreload=!prefs.HyPreload;resized();Save();
-            },"仅在混元为默认引擎时生效。"));
+            },"仅在 Hy 1.5 为默认引擎时生效。"));
             config.Children.Add(Divider());
             config.Children.Add(UI.Text("空闲后释放内存",15));
             config.Children.Add(Segments(new[]{"30 秒","2 分钟","10 分钟"},prefs.HyIdle,i=>{prefs.HyIdle=i;resized();Save();},false));

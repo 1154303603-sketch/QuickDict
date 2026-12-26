@@ -71,12 +71,12 @@ namespace QuickDict {
             bool local=Packs.Offline,ai=prefs.AiEnabled;
             mode.Children.Add(Segments(new[]{"离线","在线"},ai && (!local || prefs.PreferAi)?1:0,
                 i=>{prefs.PreferAi=i==1;Save();},false,local?(ai?-1:1):(ai?0:-2)));
-            if(!local) mode.Children.Add(InstallLink("离线翻译组件未安装。","translation"));
+            if(!local) mode.Children.Add(SettingsLink("离线翻译引擎未启用。","启用","启用离线翻译引擎",ShowOffline));
             if(!ai && local) mode.Children.Add(LookupHint("配置并启用在线翻译后可选择「在线」。"));
             page.Children.Add(Card(mode));
 
             page.Children.Add(Label("翻译服务"));
-            page.Children.Add(CategoryRow("M3 4 H21 V17 H3 Z M8 21 H16 M12 17 V21","离线翻译引擎","在本机使用 OPUS-MT 或混元 1.5 翻译",ShowOffline,true));
+            page.Children.Add(CategoryRow("M3 4 H21 V17 H3 Z M8 21 H16 M12 17 V21","离线翻译引擎","在本机使用 OPUS-MT 或 Hy 1.5 翻译",ShowOffline,true));
             var online=CategoryRow(UI.Spark,"在线翻译","配置服务商、模型与提示词",ShowAiFeatures,true);
             online.Margin=new Thickness(0,8,0,0);
             page.Children.Add(online);

@@ -90,7 +90,7 @@ namespace QuickDict {
                         try{System.Diagnostics.Process.Start("https://huggingface.co/tencent/Hy-MT1.5-1.8B-1.25bit/blob/main/LICENSE");}
                         catch{packNote.Text="无法打开模型许可页面";}
                     },"查看模型许可",36);
-                    Ask("安装混元翻译 1.5？","将从 Hugging Face 下载模型，约 443 MB。模型在本机运行，内存占用较高。许可不适用于欧盟、英国和韩国。","同意并安装",install,"取消",license);
+                    Ask("安装 Hy 1.5？","将从 Hugging Face 下载模型，约 443 MB。模型在本机运行，内存占用较高。许可不适用于欧盟、英国和韩国。","同意并安装",install,"取消",license);
                 },!installed);
                 action.IsEnabled=!jobs.Contains(k);action.Opacity=action.IsEnabled?1:.45;
                 UI.Add(item,action,2);
