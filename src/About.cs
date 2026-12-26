@@ -44,7 +44,7 @@ namespace QuickDict {
             Action<int> select=delegate(int index) {
                 body.Children.Clear();
                 if(index==0) {
-                    AboutRow(body,"唤出查词","点悬浮按钮，或在「通用」设置快捷键");
+                    AboutRow(body,"唤出查词","点悬浮按钮，或在「查词」设置快捷键");
                     AboutRow(body,"补全单词","按 Tab 依次选择候选词");
                     AboutRow(body,"直接翻译","Ctrl + Enter、连按两次 Enter 或双击放大镜");
                     AboutRow(body,"切换译文","启用在线翻译后，按回车切换离线与在线译文");

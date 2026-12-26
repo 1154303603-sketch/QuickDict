@@ -22,7 +22,7 @@ namespace QuickDict {
         readonly Action deferLighting;
         readonly TextBlock feedback=UI.Text("",12,UI.Muted);
         TextBlock voiceHint=UI.Text("",12,UI.Muted);
-        StackPanel home, appearancePage, startupPage, shortcutPage;
+        StackPanel home, appearancePage, startupPage;
         bool dismissing;
 
         public Settings(Preferences preferences, Action changeSize, Action pauseSampling,LookupShortcut shortcut=null,LookupShortcut capture=null) {
@@ -64,11 +64,10 @@ namespace QuickDict {
             };
             PreviewKeyDown+=delegate(object s,KeyEventArgs e){
                 if(drawer!=null){if(e.Key==Key.Escape)HideDrawer(null);e.Handled=true;return;}
-                if(recordOcr) {CaptureOcr(e);return;}
                 if(recording) {CaptureShortcut(e);return;}
                 if(e.Key!=Key.Escape) return;
                 if(scroll.Content==home) Dismiss();
-                else if(scroll.Content==shortcutPage || scroll.Content==updatePage ) ShowStartup();
+                else if(scroll.Content==updatePage) ShowStartup();
                 else if(scroll.Content==componentPage) ReturnFromComponents();
                 else if(scroll.Content==aiFeaturesPage || scroll.Content==offlinePage) ShowTranslationSettings();
                 else ShowHome();
@@ -88,10 +87,10 @@ namespace QuickDict {
             top.Children.Add(header);top.Children.Add(homeTasks);page.Children.Add(top);
             BuildHomeTasks();
             page.Children.Add(CategoryRow(UI.Appearance,"外观","主题、悬浮按钮、查词窗口长度与缩放",ShowAppearance));
-            page.Children.Add(CategoryRow(UI.Search,"查词","拼写纠错、划词与直接翻译",ShowLookup));
+            page.Children.Add(CategoryRow(UI.Search,"查词","快捷键、查词辅助与直接翻译",ShowLookup));
             page.Children.Add(CategoryRow("M3 5 H15 M9 3 V5 M13 5 Q12 13 4 17 M6 8 Q8 13 12 15 M12 21 L17 9 L22 21 M14 17 H20","翻译","翻译方式、截图识别与在线服务",ShowTranslationSettings));
             page.Children.Add(CategoryRow(UI.Sound,"朗读","朗读方式与语音设置",()=>ShowLanguage(2)));
-            page.Children.Add(CategoryRow(UI.Tune,"通用","运行与显示、系统与快捷键",ShowStartup));
+            page.Children.Add(CategoryRow(UI.Tune,"通用","运行与显示、软件更新与组件管理",ShowStartup));
             page.Children.Add(CategoryRow("M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 M12 11 V17 M12 7 V7.3",
                 "关于 QuickDict","版本信息、使用技巧与开源致谢",ShowAbout));
             home=page;
@@ -105,11 +104,12 @@ namespace QuickDict {
             bool visible=scroll.Content==appearancePage;
             appearancePage=null;
             if(visible) ShowAppearance();
-            else if(scroll.Content==shortcutPage) {EndRecording();ShowShortcuts();}
+            else if(scroll.Content==translationSettingsPage && languageTab==0)ShowLookup();
         }
         void ShowLookup(){ShowLanguage(0);}
         void ShowTranslationSettings(){ShowLanguage(1);}
         void ShowLanguage(int selected) {
+            EndRecording();
             var page=translationSettingsPage=new StackPanel {Margin=new Thickness(24,16,24,6)};
             languageTab=selected;
             page.Children.Add(PageHeader(new[]{"查词","翻译","朗读"}[selected],ShowHome));
@@ -121,6 +121,9 @@ namespace QuickDict {
             SwitchPage(page);
         }
         void BuildLookup(StackPanel page) {
+            page.Children.Add(Label("快捷键"));
+            page.Children.Add(Card(ShortcutEditor(false)));
+            AddLocationCard(page);
             page.Children.Add(Label("查词辅助"));
             var panel=new StackPanel();
             panel.Children.Add(LookupOption("拼写纠错",()=>prefs.Spelling,delegate {prefs.Spelling=!prefs.Spelling;Save();},
@@ -266,7 +269,7 @@ namespace QuickDict {
                 prefs.ShowOrb=!prefs.ShowOrb;
                 RevealDetails(size,prefs.ShowOrb);
                 feedback.Text=!prefs.ShowOrb && lookupShortcut!=null && !lookupShortcut.Active?
-                    "快捷键已被占用，请在通用中修改":"";
+                    "快捷键已被占用，请在「查词」中修改":"";
                 resized();save();
             }),1);
             panel.Children.Add(row);
@@ -313,10 +316,6 @@ namespace QuickDict {
                 "组件管理","下载、导入与管理本地组件",ShowComponents,true);
             components.Margin=new Thickness(0,10,0,0);
             page.Children.Add(components);
-            page.Children.Add(Label("快捷键"));
-            var shortcut=CategoryRow("M2 5 H22 V19 H2 Z M6 9 h1 M11 9 h1 M16 9 h1 M7 15 H17",
-                "快捷键设置","组合键与查词窗口弹出位置",ShowShortcuts,true);
-            page.Children.Add(shortcut);
             return page;
         }
 

@@ -18,6 +18,7 @@ namespace QuickDict {
         }
         void SwitchPage(StackPanel panel) {
             if(panel==scroll.Content) return;
+            EndRecording();
             deferLighting();
             ClearPrevious();
             var previous=scroll.Content;
@@ -28,7 +29,7 @@ namespace QuickDict {
             scroll.ScrollToTop();
             scroll.Background=UI.Base;
             if(previous==null || pageHost.ActualWidth<=0) return;
-            bool back=panel==home || (panel==startupPage && (previous==shortcutPage || previous==updatePage || previous==componentPage)) ||
+            bool back=panel==home || (panel==startupPage && (previous==updatePage || previous==componentPage)) ||
                 (panel==translationSettingsPage && (previous==aiFeaturesPage || previous==offlinePage || previous==componentPage)) ||
                 (panel==offlinePage && previous==componentPage);
             double width=pageHost.ActualWidth;

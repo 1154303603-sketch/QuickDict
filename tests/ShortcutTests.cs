@@ -118,15 +118,15 @@ namespace QuickDict {
             Tests.Check(scroll.Content==componentPage,"open component management");
             Tests.FindButton(componentPage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Check(scroll.Content==startupPage,"components returns to general");
-            HoverPreview(Tests.FindButton(startupPage,"快捷键设置"),"shortcut-hover-"+suffix,false);
+            Tests.Check(Tests.FindButton(startupPage,"快捷键设置")==null,"no separate shortcut category");
             Tests.Check(!scroll.Focusable && scroll.FocusVisualStyle==null,"no stock focus rectangle");
             Action<int> rebind=value=>{prefs.Shortcut=value;RefreshShortcut(null);};
-            ShowShortcuts(rebind);Tests.Pump(355);
+            ShowLookup();Tests.Pump(355);
             Tests.Render((Border)Content,Width,Height,"shortcut-"+suffix);
-            Tests.Check(scroll.ScrollableWidth==0 && scroll.Content==shortcutPage,
-                "shortcut settings fit their own page");
+            Tests.Check(scroll.ScrollableWidth==0 && scroll.Content==translationSettingsPage && languageTab==0 && !editingOcr,
+                "shortcut moved into lookup");
             Tests.Check(prefs.Shortcut==LookupShortcut.Initial && !prefs.UseFixedLookup &&
-                shortcutPage.Children.Count==6 && ocrKeyLabel.Text=="Alt + O","default Alt P opens from orb");
+                Tests.FindButton(translationSettingsPage,"录制唤出快捷键")!=null && Tests.FindButton(translationSettingsPage,"录制截图快捷键")==null,"default Alt P opens from orb");
             Tests.Check(!keyStatus.IsEnabled && keyLabel.Text=="Alt + P","normal shortcut indicator");
             RefreshShortcut(LookupShortcut.Conflict,0x779);
             Tests.Check(keyStatus.IsEnabled && keyLabel.Text==LookupShortcut.Label(0x779),"conflict marked");
@@ -140,10 +140,11 @@ namespace QuickDict {
             Tests.Check(keyHint.Text=="快捷键被占用","tap shows conflict");
             Tests.Render((Border)Content,Width,Height,"shortcut-busy-"+suffix);
             recording=true;RefreshShortcut(null);
-            Tests.Check(FinishCurrentShortcut() && !recording && keyLabel.Text==LookupShortcut.Label(prefs.Shortcut),
+            Tests.Check(FinishCurrentShortcut(prefs.Shortcut) && !recording && keyLabel.Text==LookupShortcut.Label(prefs.Shortcut),
                 "record shortcut cancellation");
             prefs.ShowOrb=false;
-            ShowShortcuts(rebind);Tests.Pump(350);
+            ShowLookup();rebindShortcut=rebind;Tests.Pump(350);
+            var shortcutPage=(StackPanel)translationSettingsPage.Children[1];
             Tests.Render((Border)Content,Width,Height,"shortcut-fixed-"+suffix);
             var positions=(StackPanel)((Border)shortcutPage.Children[3]).Child;
             var choices=(Grid)((Border)positions.Children[0]).Child;
@@ -192,10 +193,28 @@ namespace QuickDict {
             scroll.ScrollToEnd();Tests.Pump(260);
             Tests.Render((Border)Content,Width,Height,"ocr-settings-"+suffix);
             Tests.Check(scroll.ScrollableWidth==0,"no horizontal overflow");
+            var ocrButton=Tests.FindButton(translationSettingsPage,"录制截图快捷键");
+            Tests.Check(ocrButton!=null && editingOcr && keyLabel.Text=="Alt + O" &&
+                !keyStatus.IsEnabled && keyHint.Visibility==Visibility.Collapsed &&
+                ((System.Windows.Media.SolidColorBrush)statusDot.Background).Color.G==185,"OCR green dot without redundant text");
+            ocrButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.Check(FinishCurrentShortcut(prefs.Shortcut) && !recording && keyStatus.IsEnabled &&
+                prefs.OcrKey==Preferences.OcrDefault && ((System.Windows.Media.SolidColorBrush)statusDot.Background).Color.R==240,
+                "lookup shortcut conflicts, OCR saved key retained");
+            keyStatus.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=MouseEnterEvent});
+            Tests.Check(keyHint.Text==BusyHint && keyHint.Visibility==Visibility.Visible,"OCR conflict hover");
+            keyStatus.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0){RoutedEvent=MouseLeaveEvent});
+            keyStatus.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.Check(keyHint.Text==BusyHint,"OCR conflict tap");
+            scroll.ScrollToEnd();Tests.Pump(180);
+            Tests.Render((Border)Content,Width,Height,"ocr-busy-"+suffix);
+            ocrButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Tests.Check(FinishCurrentShortcut(prefs.OcrKey) && !keyStatus.IsEnabled && keyLabel.Text=="Alt + O","restore OCR key");
+            ocrButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             scroll.ScrollToTop();Tests.Pump(120);
             Tests.Check(scroll.Content==translationSettingsPage && Tests.FindButton(translationSettingsPage,"启用在线翻译")==null,"translation menu");
             Tests.FindButton(translationSettingsPage,"在线翻译").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
-            Tests.Check(scroll.Content==aiFeaturesPage,"AI category");
+            Tests.Check(scroll.Content==aiFeaturesPage && !recording,"changing page cancels OCR recording");
             ShowAiFeatures(delegate{});Tests.Pump(350);
             var useAi=Tests.FindButton(aiFeaturesPage,"启用在线翻译");
             Tests.Check(!prefs.AiTranslation && !prefs.AiEnabled,"translation off by default");
@@ -231,6 +250,11 @@ namespace QuickDict {
         [DllImport("user32.dll",EntryPoint="SendMessageW")]
         static extern IntPtr DeliverShortcut(IntPtr target,int message,IntPtr id,IntPtr data);
         public void CheckShortcut() {
+            var desktop=new System.Drawing.Rectangle(-1600,-200,3520,1280);
+            var monitor=new System.Drawing.Rectangle(-1600,-200,1600,900);
+            var hint=CaptureSheet.HintBounds(monitor,desktop);
+            Tests.Check(hint.Right==1588 && hint.Bottom==888 && CaptureSheet.CancelBounds(hint).Contains(1565,865) &&
+                !CaptureSheet.CancelBounds(hint).Contains(1565,25),"lower-right OCR hint and close target on offset monitor");
             Tests.Check(!LookupShortcut.Valid(65) && !LookupShortcut.Valid(123) &&
                 LookupShortcut.Valid(117) && LookupShortcut.Label(LookupShortcut.Default)=="Alt + P" &&
                 !LookupShortcut.Valid(0x020d),"valid keys");

@@ -6,69 +6,66 @@ using System.Windows.Media;
 
 namespace QuickDict {
     sealed partial class Settings {
-        readonly LookupShortcut lookupShortcut;
+        readonly LookupShortcut lookupShortcut,ocrShortcut;
+        bool editingOcr;
+        Action<int> rebindShortcut;
+        int CurrentBinding {get{return editingOcr?prefs.OcrKey:prefs.Shortcut;}}
+        LookupShortcut BindingService {get{return editingOcr?ocrShortcut:lookupShortcut;}}
         TextBlock keyLabel,keyHint;
         Button keyStatus;
         Border statusDot;
         string shortcutHint;
         const string BusyHint="快捷键被占用";
         bool recording;
-        void ShowShortcuts() {
-            ShowShortcuts(ChangeShortcut);
-        }
-        void ShowShortcuts(Action<int> change) {
-            var page=new StackPanel {Margin=new Thickness(24,16,24,12)};
-            page.Children.Add(PageHeader("快捷键设置",ShowStartup));
-            AddShortcutCard(page,change);
-            AddLocationCard(page);
-            if(prefs.OcrEnabled)AddOcrShortcut(page);
-            shortcutPage=page;
-            SwitchPage(page);
-        }
-        void AddShortcutCard(StackPanel page,Action<int> change) {
+        // Only the current page owns the shortcut recorder. Both bindings use the
+        // same conflict feedback and reserve the new key before releasing the old.
+        StackPanel ShortcutEditor(bool ocr) {
+            EndRecording();
+            editingOcr=ocr;
+            rebindShortcut=ChangeShortcut;
             var details=new StackPanel();
             keyLabel=UI.Text("",14,UI.Ink,true);
             keyLabel.HorizontalAlignment=HorizontalAlignment.Center;
             var keys=UI.Columns(66,36,-1,78);
-            UI.Add(keys,UI.Text("唤出查词",15));
+            UI.Add(keys,UI.Text(ocr?"快捷键":"唤出查词",15));
             statusDot=UI.Box(Brushes.Transparent,5);
             statusDot.Width=statusDot.Height=10;
             keyStatus=UI.Button(statusDot,delegate {
                 keyHint.Text=shortcutHint=BusyHint;
             },BusyHint,40);
-            keyStatus.MouseEnter+=delegate {if(keyStatus.IsEnabled) keyHint.Text=BusyHint;};
+            keyStatus.MouseEnter+=delegate {if(keyStatus.IsEnabled)keyHint.Text=BusyHint;};
             keyStatus.MouseLeave+=delegate {keyHint.Text=shortcutHint;};
             UI.Add(keys,keyStatus,1);
             UI.Add(keys,UI.Box(UI.Base,12,UI.Button(keyLabel,delegate {
-                EndOcrRecording();recording=!recording;
+                recording=!recording;
                 RefreshShortcut(null);
-            },"录制唤出快捷键")),2);
+            },ocr?"录制截图快捷键":"录制唤出快捷键")),2);
             var reset=UI.Text("恢复默认",13,UI.Muted);
             reset.HorizontalAlignment=HorizontalAlignment.Center;
             UI.Add(keys,UI.Button(reset,delegate {
-                change(LookupShortcut.Initial);
-            },"恢复默认快捷键"),3);
+                rebindShortcut(ocr?Preferences.OcrDefault:LookupShortcut.Initial);
+            },ocr?"恢复默认截图快捷键":"恢复默认快捷键"),3);
             details.Children.Add(keys);
             keyHint=UI.Text("",13,UI.Muted);
             keyHint.Margin=new Thickness(0,10,0,0);
             keyHint.TextWrapping=TextWrapping.Wrap;keyHint.LineHeight=21;
             details.Children.Add(keyHint);
-            var card=Card(details);card.Margin=new Thickness(0,10,0,0);
-            page.Children.Add(card);
             RefreshShortcut(null);
+            return details;
         }
         void RefreshShortcut(string error,int? rejected=null) {
-            bool busy=rejected.HasValue || (lookupShortcut!=null && !lookupShortcut.Active);
+            bool busy=rejected.HasValue || (BindingService!=null && !BindingService.Active);
             keyStatus.IsEnabled=busy;
             statusDot.Background=new SolidColorBrush(busy?Color.FromRgb(240,64,59):Color.FromRgb(40,185,93));
             System.Windows.Automation.AutomationProperties.SetName(keyStatus,busy?BusyHint:"快捷键已启用");
-            keyLabel.Text=recording?"请按下快捷键…":LookupShortcut.Label(rejected??prefs.Shortcut);
-            if(rejected.HasValue && lookupShortcut!=null && lookupShortcut.Active)
-                error="组合键被占用，仍使用 "+LookupShortcut.Label(prefs.Shortcut)+"。";
+            keyLabel.Text=recording?"请按下快捷键…":LookupShortcut.Label(rejected??CurrentBinding);
+            if(rejected.HasValue && BindingService!=null && BindingService.Active)
+                error="组合键被占用，仍使用 "+LookupShortcut.Label(CurrentBinding)+"。";
             keyHint.Text=shortcutHint=error??(recording?"按下组合键即可保存，按 Esc 取消。":
                 busy?
                 "快捷键暂不可用，请点按组合键重新设置。":
-                "仅在 QuickDict 运行时可用。点按组合键即可修改。");
+                editingOcr?"":"仅在 QuickDict 运行时可用。点按组合键即可修改。");
+            keyHint.Visibility=keyHint.Text.Length==0?Visibility.Collapsed:Visibility.Visible;
         }
         Canvas locationMap;
         Border locationBar,guideX,guideY;
@@ -143,20 +140,29 @@ namespace QuickDict {
             Canvas.SetLeft(locationBar,Placement.Clamp(area.Width*prefs.LookupX/1000.0-locationBar.Width/2,0,area.Width-locationBar.Width));
             Canvas.SetTop(locationBar,Placement.Clamp(area.Height*prefs.LookupY/1000.0-9,0,area.Height-18));
         }
+        bool SaveOcrShortcut(int value) {
+            int old=prefs.OcrKey;
+            prefs.OcrKey=value;
+            if(prefs.Save())return true;
+            prefs.OcrKey=old;
+            return false;
+        }
         void ChangeShortcut(int value) {
-            string error=lookupShortcut==null?"快捷键服务不可用":lookupShortcut.Apply(value,prefs.SaveShortcut);
+            Func<int,bool> save=editingOcr?(Func<int,bool>)SaveOcrShortcut:prefs.SaveShortcut;
+            string error=BindingService==null?"快捷键服务不可用":BindingService.Apply(value,save);
             recording=false;
             if(error==null) feedback.Text="";
             RefreshShortcut(error,error==LookupShortcut.Conflict?(int?)value:null);
         }
         void EndRecording() {
-            EndOcrRecording();
             if(!recording) return;
             recording=false;RefreshShortcut(null);
         }
-        public bool FinishCurrentShortcut() {
-            if(!recording && !recordOcr) return false;
-            EndRecording();
+        public bool FinishCurrentShortcut(int pressed) {
+            if(!recording) return false;
+            recording=false;
+            if(pressed==CurrentBinding)RefreshShortcut(null);
+            else RefreshShortcut(LookupShortcut.Conflict,pressed);
             return true;
         }
         void CaptureShortcut(KeyEventArgs e) {
@@ -171,7 +177,7 @@ namespace QuickDict {
                 RefreshShortcut("请按 Ctrl、Alt 或 Win 加字母或数字，也可单独按 F1 至 F11。按 Esc 取消。");
                 return;
             }
-            ChangeShortcut(value);
+            rebindShortcut(value);
         }
     }
 }

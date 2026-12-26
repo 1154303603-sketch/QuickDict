@@ -189,11 +189,11 @@ namespace QuickDict {
             floating = new Floating(prefs);
             floating.Start();
             shortcut=new LookupShortcut(floating,prefs.Shortcut,delegate {
-                if(settings!=null && settings.FinishCurrentShortcut()) return;
+                if(settings!=null && settings.FinishCurrentShortcut(prefs.Shortcut)) return;
                 floating.SummonShortcut();
             });
             ocrShortcut=new LookupShortcut(floating,prefs.OcrEnabled?prefs.OcrKey:prefs.OcrKey & ~LookupShortcut.Enabled,delegate {
-                if(settings!=null && settings.FinishCurrentShortcut())return;
+                if(settings!=null && settings.FinishCurrentShortcut(prefs.OcrKey))return;
                 floating.StartOcr(false);
             },0x5146);
             prefs.ConfigureOptional();

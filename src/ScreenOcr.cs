@@ -82,11 +82,19 @@ namespace QuickDict {
         [DllImport("user32.dll")]static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
         [DllImport("user32.dll")]static extern int GetSystemMetrics(int index);
         readonly Bitmap frame;
+        readonly Rectangle hint;
+        internal static Rectangle HintBounds(Rectangle monitor,Rectangle desktop){
+            return new Rectangle(monitor.Right-desktop.Left-272,monitor.Bottom-desktop.Top-58,260,46);
+        }
+        internal static Rectangle CancelBounds(Rectangle rect){
+            return new Rectangle(rect.Right-46,rect.Top,46,rect.Height);
+        }
         Point anchor;
         Rectangle area;
         bool drawing;
         CaptureSheet(Bitmap pixels,Rectangle bounds){
             frame=pixels;
+            hint=HintBounds(Forms.Screen.FromPoint(Forms.Cursor.Position).Bounds,bounds);
             AutoScaleMode=Forms.AutoScaleMode.None;
             FormBorderStyle=Forms.FormBorderStyle.None;StartPosition=Forms.FormStartPosition.Manual;
             ShowInTaskbar=false;TopMost=true;DoubleBuffered=true;Cursor=Forms.Cursors.Cross;
@@ -103,7 +111,7 @@ namespace QuickDict {
                 if(!drawing)return;
                 SelectArea(e.Location);drawing=Capture=false;
                 if(area.Width>=4 && area.Height>=4)DialogResult=Forms.DialogResult.OK;
-                else if(e.Y<64 && e.X>ClientSize.Width-90)Close();
+                else if(CancelBounds(hint).Contains(anchor) && CancelBounds(hint).Contains(e.Location))Close();
             };
         }
         void SelectArea(Point point){
@@ -120,9 +128,13 @@ namespace QuickDict {
                     using(var pen=new Pen(Color.FromArgb(81,169,255),2))g.DrawRectangle(pen,area);
                 }else{
                     using(var font=new Font("MiSans",16,FontStyle.Regular,GraphicsUnit.Pixel)){
-                        var r=new Rectangle(ClientSize.Width-272,12,260,46);
-                        g.FillRectangle(shade,r);
-                        g.DrawString("拖动框选文字    Esc 取消      ×",font,Brushes.White,r.Left+14,r.Top+11);
+                        g.FillRectangle(shade,hint);
+                        using(var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center}){
+                            var cancel=CancelBounds(hint);
+                            var text=new Rectangle(hint.Left,hint.Top,hint.Width-cancel.Width,hint.Height);
+                            g.DrawString("拖动框选文字    Esc 取消",font,Brushes.White,text,format);
+                            g.DrawString("×",font,Brushes.White,cancel,format);
+                        }
                     }
                 }
             }
